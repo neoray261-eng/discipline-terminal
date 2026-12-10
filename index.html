@@ -488,6 +488,52 @@
 
   <!-- ═════════════════════════ JOURNAL ═════════════════════════ -->
   <section class="tab" id="tab-journal">
+    <div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;" onclick="toggleManualLog()">
+        <h2 class="section-title" style="margin:0;">➕ הוסף עסקה ידנית ליומן · מחוץ לשעות</h2>
+        <span id="manualLogToggle" style="color:var(--dim);font-size:16px;">▼</span>
+      </div>
+      <div id="manualLogForm" style="display:none;margin-top:12px;">
+        <div class="helper" style="margin-bottom:12px;color:var(--dim);font-size:12px;">
+          ✍️ לרישום רטרואקטיבי או עסקה שנפתחה מחוץ לחלון. עוקף את הצ'קליסט וסטטוס היום.
+        </div>
+        <div class="grid grid-2">
+          <div class="form-row"><label>תאריך ושעה</label><input type="datetime-local" id="ml_datetime"></div>
+          <div class="form-row"><label>סימבול</label>
+            <select id="ml_symbol">
+              <option value="MNQ">MNQ · Micro Nasdaq</option>
+              <option value="MES">MES · Micro S&P</option>
+              <option value="MGC">MGC · Micro Gold</option>
+              <option value="NQ">NQ · Nasdaq</option>
+              <option value="ES">ES · S&P</option>
+              <option value="GC">GC · Gold</option>
+            </select>
+          </div>
+          <div class="form-row"><label>כיוון</label>
+            <select id="ml_direction">
+              <option value="LONG">LONG · קונה</option>
+              <option value="SHORT">SHORT · שורט</option>
+            </select>
+          </div>
+          <div class="form-row"><label>Setup</label><select id="ml_playbook"></select></div>
+          <div class="form-row"><label>מחיר כניסה</label><input type="number" step="0.25" id="ml_entry" placeholder="לדוגמה 21400"></div>
+          <div class="form-row"><label>חוזים</label><input type="number" step="1" min="1" id="ml_contracts" placeholder="לדוגמה 2"></div>
+          <div class="form-row"><label>נק' סטופ</label><input type="number" step="0.25" id="ml_stop_pts" placeholder="לדוגמה 10"></div>
+          <div class="form-row"><label>נק' יעד</label><input type="number" step="0.25" id="ml_target_pts" placeholder="אופציונלי"></div>
+          <div class="form-row"><label>תוצאה</label>
+            <select id="ml_outcome" onchange="toggleManualPnl()">
+              <option value="OPEN">OPEN · עדיין פתוחה</option>
+              <option value="WIN">WIN · רווח</option>
+              <option value="LOSS">LOSS · הפסד</option>
+            </select>
+          </div>
+          <div class="form-row" id="ml_pnl_row" style="display:none;">
+            <label>P&L בפועל ($)</label><input type="number" step="0.01" id="ml_pnl" placeholder="לדוגמה 120 או -80">
+          </div>
+        </div>
+        <button class="btn" style="width:100%;margin-top:12px;" onclick="saveManualLog()">💾 שמור ליומן</button>
+      </div>
+    </div>
     <h2 class="section-title">🔎 סינון</h2>
     <div class="card">
       <div class="form-row">
@@ -1259,6 +1305,83 @@ function submitEntry() {
   showTab('journal');
   renderAll();
   alert('✓ העסקה נרשמה ליומן. כשתסגור אותה תוכל למלא סקירה.');
+}
+
+// ═══════════════════════════════ MANUAL LOG (outside hours) ═══════════════════════════════
+
+function toggleManualLog() {
+  const form = $('manualLogForm');
+  const toggle = $('manualLogToggle');
+  if (form.style.display === 'none') {
+    form.style.display = 'block';
+    toggle.textContent = '▲';
+    $('ml_playbook').innerHTML = '<option value="">ללא Setup</option>' +
+      state.playbook.map(p => `<option value="${p.id}">${p.name} · $${p.riskTier}</option>`).join('');
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    $('ml_datetime').value =
+      `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    toggleManualPnl();
+  } else {
+    form.style.display = 'none';
+    toggle.textContent = '▼';
+  }
+}
+
+function toggleManualPnl() {
+  const outcome = $('ml_outcome').value;
+  $('ml_pnl_row').style.display = (outcome === 'OPEN') ? 'none' : 'flex';
+}
+
+function saveManualLog() {
+  const dtStr = $('ml_datetime').value;
+  if (!dtStr) { alert('בחר תאריך ושעה'); return; }
+  const dt = new Date(dtStr);
+  const symbol = $('ml_symbol').value;
+  const direction = $('ml_direction').value;
+  const pbId = $('ml_playbook').value;
+  const pb = state.playbook.find(p => p.id === pbId);
+  const entry = parseFloat($('ml_entry').value);
+  const stopPts = parseFloat($('ml_stop_pts').value);
+  const targetPts = parseFloat($('ml_target_pts').value) || 0;
+  const contracts = parseInt($('ml_contracts').value);
+  const outcome = $('ml_outcome').value;
+  const pnl = outcome === 'OPEN' ? 0 : (parseFloat($('ml_pnl').value) || 0);
+
+  if (!entry || !stopPts || !contracts) {
+    alert('חסרים פרטים: מחיר כניסה, נק\' סטופ, חוזים'); return;
+  }
+
+  const pointValue = { MNQ:2, MES:5, MGC:1, NQ:20, ES:50, GC:10 }[symbol] || 2;
+  const stopPrice = direction === 'LONG' ? entry - stopPts : entry + stopPts;
+  const targetPrice = targetPts > 0 ? (direction === 'LONG' ? entry + targetPts : entry - targetPts) : null;
+  const rr = (stopPts > 0 && targetPts > 0) ? targetPts / stopPts : 0;
+  const riskUsd = contracts * stopPts * pointValue;
+  const pad = n => String(n).padStart(2, '0');
+  const dateKey = `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+
+  state.trades.push({
+    id: 'ml_' + nowMs(),
+    source: 'manual',
+    logged_manually: true,
+    ts: dt.getTime(),
+    date: dateKey,
+    playbook_id: pb ? pb.id : null,
+    playbook_name: pb ? pb.name : 'ללא Setup',
+    symbol, direction,
+    entry_price: entry, stop_price: stopPrice, target_price: targetPrice,
+    stop_pts: stopPts, target_pts: targetPts,
+    contracts, rr, risk_usd: riskUsd,
+    outcome, pnl_usd: pnl,
+    entry_suds: null, exit_suds: null,
+    execution_grade: null, mistake_tags: [], review_notes: '',
+    followed_plan: null,
+  });
+  save();
+  ['ml_entry','ml_stop_pts','ml_target_pts','ml_contracts','ml_pnl'].forEach(id => { $(id).value = ''; });
+  toggleManualLog();
+  renderAll();
+  alert('✓ העסקה נוספה ליומן');
 }
 
 // ═══════════════════════════════ JOURNAL TAB ═══════════════════════════════
