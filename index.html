@@ -272,6 +272,39 @@
     color: var(--muted); font-size: 12px; cursor: pointer;
   }
   .shot-add-more:hover { border-color: var(--bull); color: var(--bull); }
+
+  /* Heatmaps */
+  .hm-wrap { overflow-x: auto; padding: 4px 0; direction: ltr; }
+  .hm-grid { display: inline-grid; gap: 2px; font-size: 10px;
+    font-family: 'JetBrains Mono', monospace; }
+  .hm-cell { min-width: 28px; height: 28px; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--panel-hi); color: var(--dim); cursor: default;
+    position: relative; transition: transform 0.1s; }
+  .hm-cell:hover { transform: scale(1.3); z-index: 2;
+    outline: 1px solid var(--text); outline-offset: 1px; }
+  .hm-cell.empty { background: transparent; color: var(--muted); opacity: 0.3; }
+  .hm-head { color: var(--muted); font-size: 10px; text-align: center;
+    padding: 2px 0; font-family: 'JetBrains Mono', monospace; }
+  .hm-row-lbl { color: var(--dim); font-size: 11px; text-align: center;
+    padding: 0 6px; display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; }
+  .hm-legend { display: flex; align-items: center; justify-content: center;
+    gap: 4px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .hm-legend .sq { width: 14px; height: 14px; border-radius: 2px; }
+  .hm-cal-grid { display: inline-grid; grid-template-rows: repeat(7, 14px); gap: 2px;
+    grid-auto-flow: column; grid-auto-columns: 14px; }
+  .hm-cal-cell { border-radius: 2px; background: var(--panel-hi); }
+  .hm-cal-cell:hover { outline: 1px solid var(--text); }
+  .hm-cal-months { display: flex; gap: 2px; color: var(--muted); font-size: 10px;
+    margin-bottom: 4px; padding-right: 20px;
+    font-family: 'JetBrains Mono', monospace; }
+  .hm-tip { position: absolute; bottom: calc(100% + 4px); left: 50%;
+    transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 8px; font-size: 11px; color: var(--text);
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s;
+    z-index: 3; direction: rtl; }
+  .hm-cell:hover .hm-tip { opacity: 1; }
   #shotModal {
     position: fixed; inset: 0; background: rgba(0,0,0,0.92);
     z-index: 300; display: none; align-items: center; justify-content: center;
@@ -593,6 +626,15 @@
 
     <h2 class="section-title">⏰ Win Rate לפי שעה</h2>
     <div class="card" id="byHour"></div>
+
+    <h2 class="section-title">🔥 מפת חום · יום × שעה</h2>
+    <div class="card" id="heatmapDayHour"></div>
+
+    <h2 class="section-title">📅 לוח שנה · P&L יומי</h2>
+    <div class="card" id="heatmapCalendar"></div>
+
+    <h2 class="section-title">🎯 Setup × סימבול</h2>
+    <div class="card" id="heatmapSetupSymbol"></div>
 
     <h2 class="section-title">🎓 Van Tharp SQN</h2>
     <div class="card" id="sqnCard"></div>
@@ -1742,6 +1784,10 @@ function renderAnalytics() {
 
   renderInsights(week);
   renderByHour(week);
+  // Heatmaps use ALL closed trades — need volume to reveal patterns.
+  renderHeatmapDayHour(trades);
+  renderHeatmapCalendar(trades);
+  renderHeatmapSetupSymbol(trades);
 }
 
 function renderInsights(week) {
@@ -1816,6 +1862,193 @@ function renderByHour(week) {
         <span class="val">${wr}% (${v.wins}W ${v.losses}L)</span>
       </div>`;
   }).join('');
+}
+
+// ═══════════════════════════════ HEATMAPS ═══════════════════════════════
+// Shared color scale: map a P&L value to a background (red/green) with intensity
+// based on magnitude relative to the max absolute value in the data set.
+function _hmColor(val, maxAbs) {
+  if (!val || !maxAbs) return 'var(--panel-hi)';
+  const intensity = Math.min(1, Math.abs(val) / maxAbs);
+  const alpha = 0.15 + 0.80 * intensity;
+  const rgb = val > 0 ? '0,217,163' : '255,92,122';
+  return `rgba(${rgb},${alpha.toFixed(2)})`;
+}
+function _hmTextColor(val, maxAbs) {
+  if (!val || !maxAbs) return 'var(--dim)';
+  const intensity = Math.min(1, Math.abs(val) / maxAbs);
+  return intensity > 0.5 ? '#0A0E17' : 'var(--text)';
+}
+
+// 1) DAY × HOUR (7 rows × 24 cols) — colored by P&L; cell shows net ($ short form)
+function renderHeatmapDayHour(trades) {
+  const host = $('heatmapDayHour');
+  if (!trades.length) {
+    host.innerHTML = `<div class="empty-hint">אין עסקאות סגורות.</div>`;
+    return;
+  }
+  const days = ['א','ב','ג','ד','ה','ו','ש'];
+  const cells = {};   // key = `${day}-${hour}` → {pnl, count}
+  trades.forEach(t => {
+    const d = new Date(t.ts);
+    const key = `${d.getDay()}-${d.getHours()}`;
+    cells[key] = cells[key] || { pnl: 0, count: 0, wins: 0, losses: 0 };
+    cells[key].pnl += t.pnl_usd || 0;
+    cells[key].count++;
+    if (t.outcome === 'WIN') cells[key].wins++;
+    if (t.outcome === 'LOSS') cells[key].losses++;
+  });
+  const maxAbs = Math.max(0.01, ...Object.values(cells).map(c => Math.abs(c.pnl)));
+
+  let html = `<div class="hm-wrap"><div class="hm-grid"
+    style="grid-template-columns: 40px repeat(24, 1fr);">`;
+  // Header row
+  html += `<div class="hm-head"></div>`;
+  for (let h = 0; h < 24; h++) html += `<div class="hm-head">${h}</div>`;
+  // Data rows
+  for (let d = 0; d < 7; d++) {
+    html += `<div class="hm-row-lbl">${days[d]}</div>`;
+    for (let h = 0; h < 24; h++) {
+      const c = cells[`${d}-${h}`];
+      if (!c) {
+        html += `<div class="hm-cell empty">·</div>`;
+      } else {
+        const bg = _hmColor(c.pnl, maxAbs);
+        const fg = _hmTextColor(c.pnl, maxAbs);
+        const shortPnl = Math.abs(c.pnl) >= 1000 ? (c.pnl/1000).toFixed(1)+'k' : Math.round(c.pnl);
+        html += `<div class="hm-cell" style="background:${bg};color:${fg};">
+          ${shortPnl}
+          <div class="hm-tip">יום ${days[d]} · ${h}:00 · ${fmt$(c.pnl)} · ${c.wins}W ${c.losses}L</div>
+        </div>`;
+      }
+    }
+  }
+  html += `</div></div>`;
+  html += `<div class="hm-legend">
+    <span>הפסד</span>
+    <span class="sq" style="background:rgba(255,92,122,0.95);"></span>
+    <span class="sq" style="background:rgba(255,92,122,0.55);"></span>
+    <span class="sq" style="background:var(--panel-hi);"></span>
+    <span class="sq" style="background:rgba(0,217,163,0.55);"></span>
+    <span class="sq" style="background:rgba(0,217,163,0.95);"></span>
+    <span>רווח</span>
+  </div>`;
+  html += `<div class="helper" style="margin-top:8px;">כל תא = סכום P&L בכל העסקאות שנפתחו באותה שעה באותו יום. רחף על תא לפרטים.</div>`;
+  host.innerHTML = html;
+}
+
+// 2) CALENDAR — last 26 weeks as columns, 7 days per column, colored by daily P&L
+function renderHeatmapCalendar(trades) {
+  const host = $('heatmapCalendar');
+  if (!trades.length) {
+    host.innerHTML = `<div class="empty-hint">אין עסקאות סגורות.</div>`;
+    return;
+  }
+  const WEEKS = 26;
+  const today = new Date(); today.setHours(0,0,0,0);
+  // Align end of grid to Saturday of this week (JS Sat=6)
+  const endSat = new Date(today); endSat.setDate(endSat.getDate() + (6 - today.getDay()));
+  const start = new Date(endSat); start.setDate(start.getDate() - (WEEKS * 7 - 1));
+
+  // Aggregate P&L by date key yyyy-mm-dd
+  const byDay = {};
+  trades.forEach(t => {
+    const d = new Date(t.ts);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    byDay[key] = (byDay[key] || 0) + (t.pnl_usd || 0);
+  });
+  const maxAbs = Math.max(0.01, ...Object.values(byDay).map(v => Math.abs(v)));
+
+  // Month labels above columns
+  const months = ['ינו','פבר','מרץ','אפר','מאי','יונ','יול','אוג','ספט','אוק','נוב','דצמ'];
+  let monthRow = '';
+  let lastMonth = -1;
+  for (let w = 0; w < WEEKS; w++) {
+    const colDate = new Date(start); colDate.setDate(colDate.getDate() + w * 7);
+    const m = colDate.getMonth();
+    if (m !== lastMonth) {
+      monthRow += `<span style="width:14px;">${months[m]}</span>`;
+      lastMonth = m;
+    } else {
+      monthRow += `<span style="width:14px;"></span>`;
+    }
+  }
+
+  let html = `<div class="hm-wrap"><div class="hm-cal-months">${monthRow}</div><div class="hm-cal-grid">`;
+  for (let w = 0; w < WEEKS; w++) {
+    for (let d = 0; d < 7; d++) {
+      const day = new Date(start); day.setDate(day.getDate() + w * 7 + d);
+      if (day > endSat) { html += `<div></div>`; continue; }
+      const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
+      const pnl = byDay[key] || 0;
+      const bg = pnl === 0 ? 'var(--panel-hi)' : _hmColor(pnl, maxAbs);
+      const dateHe = day.toLocaleDateString('he-IL');
+      html += `<div class="hm-cal-cell" style="background:${bg};" title="${dateHe} · ${pnl ? fmt$(pnl) : 'ללא עסקאות'}"></div>`;
+    }
+  }
+  html += `</div></div>`;
+  html += `<div class="hm-legend">
+    <span>פחות</span>
+    <span class="sq" style="background:rgba(255,92,122,0.95);"></span>
+    <span class="sq" style="background:rgba(255,92,122,0.55);"></span>
+    <span class="sq" style="background:var(--panel-hi);"></span>
+    <span class="sq" style="background:rgba(0,217,163,0.55);"></span>
+    <span class="sq" style="background:rgba(0,217,163,0.95);"></span>
+    <span>יותר</span>
+  </div>`;
+  html += `<div class="helper" style="margin-top:8px;">26 שבועות אחרונים. כל ריבוע = יום. רחף לפרטים.</div>`;
+  host.innerHTML = html;
+}
+
+// 3) SETUP × SYMBOL — rows=playbooks with trades, cols=symbols with trades
+function renderHeatmapSetupSymbol(trades) {
+  const host = $('heatmapSetupSymbol');
+  if (!trades.length) {
+    host.innerHTML = `<div class="empty-hint">אין עסקאות סגורות.</div>`;
+    return;
+  }
+  const cells = {};   // key = `${setup}|${symbol}` → {pnl, count, wins, losses}
+  const setups = new Set(), symbols = new Set();
+  trades.forEach(t => {
+    const setup = t.playbook_name || 'ללא Setup';
+    const symbol = t.symbol || '—';
+    setups.add(setup); symbols.add(symbol);
+    const key = setup + '|' + symbol;
+    cells[key] = cells[key] || { pnl: 0, count: 0, wins: 0, losses: 0 };
+    cells[key].pnl += t.pnl_usd || 0;
+    cells[key].count++;
+    if (t.outcome === 'WIN') cells[key].wins++;
+    if (t.outcome === 'LOSS') cells[key].losses++;
+  });
+  const setupArr = Array.from(setups);
+  const symbolArr = Array.from(symbols);
+  const maxAbs = Math.max(0.01, ...Object.values(cells).map(c => Math.abs(c.pnl)));
+
+  let html = `<div class="hm-wrap"><div class="hm-grid"
+    style="grid-template-columns: 180px repeat(${symbolArr.length}, 1fr); gap: 3px;">`;
+  html += `<div class="hm-head"></div>`;
+  symbolArr.forEach(s => html += `<div class="hm-head" style="font-size:11px;">${s}</div>`);
+  setupArr.forEach(setup => {
+    html += `<div class="hm-row-lbl" style="justify-content:flex-end;padding-left:8px;font-size:11px;">${setup}</div>`;
+    symbolArr.forEach(symbol => {
+      const c = cells[setup + '|' + symbol];
+      if (!c) {
+        html += `<div class="hm-cell empty" style="height:36px;">·</div>`;
+      } else {
+        const bg = _hmColor(c.pnl, maxAbs);
+        const fg = _hmTextColor(c.pnl, maxAbs);
+        const shortPnl = Math.abs(c.pnl) >= 1000 ? (c.pnl/1000).toFixed(1)+'k' : Math.round(c.pnl);
+        html += `<div class="hm-cell" style="height:36px;background:${bg};color:${fg};flex-direction:column;line-height:1.1;">
+          <div style="font-weight:700;">${shortPnl}</div>
+          <div style="font-size:9px;opacity:0.75;">${c.count}x</div>
+          <div class="hm-tip">${setup} · ${symbol} · ${fmt$(c.pnl)} · ${c.wins}W ${c.losses}L</div>
+        </div>`;
+      }
+    });
+  });
+  html += `</div></div>`;
+  html += `<div class="helper" style="margin-top:8px;">סכום P&L ומספר עסקאות (${setupArr.length} setups × ${symbolArr.length} סימבולים). רחף לפרטים.</div>`;
+  host.innerHTML = html;
 }
 
 // ═══════════════════════════════ PLAYBOOK ═══════════════════════════════
