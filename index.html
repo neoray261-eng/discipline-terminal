@@ -504,6 +504,7 @@
               <option value="MNQ">MNQ · Micro Nasdaq</option>
               <option value="MES">MES · Micro S&P</option>
               <option value="MGC">MGC · Micro Gold</option>
+              <option value="MCL">MCL · Micro Oil (WTI)</option>
               <option value="NQ">NQ · Nasdaq</option>
               <option value="ES">ES · S&P</option>
               <option value="GC">GC · Gold</option>
@@ -519,7 +520,7 @@
           <div class="form-row"><label>מחיר כניסה</label><input type="number" step="0.25" id="ml_entry" placeholder="לדוגמה 21400"></div>
           <div class="form-row"><label>חוזים</label><input type="number" step="1" min="1" id="ml_contracts" placeholder="לדוגמה 2"></div>
           <div class="form-row"><label>נק' סטופ</label><input type="number" step="0.25" id="ml_stop_pts" placeholder="לדוגמה 10"></div>
-          <div class="form-row"><label>נק' יעד</label><input type="number" step="0.25" id="ml_target_pts" placeholder="אופציונלי"></div>
+          <div class="form-row"><label>נק' יעד</label><input type="number" step="0.25" id="ml_target_pts" placeholder="לדוגמה 20"></div>
           <div class="form-row"><label>תוצאה</label>
             <select id="ml_outcome" onchange="toggleManualPnl()">
               <option value="OPEN">OPEN · עדיין פתוחה</option>
@@ -1343,19 +1344,19 @@ function saveManualLog() {
   const pb = state.playbook.find(p => p.id === pbId);
   const entry = parseFloat($('ml_entry').value);
   const stopPts = parseFloat($('ml_stop_pts').value);
-  const targetPts = parseFloat($('ml_target_pts').value) || 0;
+  const targetPts = parseFloat($('ml_target_pts').value);
   const contracts = parseInt($('ml_contracts').value);
   const outcome = $('ml_outcome').value;
   const pnl = outcome === 'OPEN' ? 0 : (parseFloat($('ml_pnl').value) || 0);
 
-  if (!entry || !stopPts || !contracts) {
-    alert('חסרים פרטים: מחיר כניסה, נק\' סטופ, חוזים'); return;
+  if (!entry || !stopPts || !targetPts || !contracts) {
+    alert('חסרים פרטים: מחיר כניסה, נק\' סטופ, נק\' יעד, חוזים'); return;
   }
 
-  const pointValue = { MNQ:2, MES:5, MGC:1, NQ:20, ES:50, GC:10 }[symbol] || 2;
+  const pointValue = { MNQ:2, MES:5, MGC:10, MCL:100, NQ:20, ES:50, GC:100 }[symbol] || 2;
   const stopPrice = direction === 'LONG' ? entry - stopPts : entry + stopPts;
-  const targetPrice = targetPts > 0 ? (direction === 'LONG' ? entry + targetPts : entry - targetPts) : null;
-  const rr = (stopPts > 0 && targetPts > 0) ? targetPts / stopPts : 0;
+  const targetPrice = direction === 'LONG' ? entry + targetPts : entry - targetPts;
+  const rr = targetPts / stopPts;
   const riskUsd = contracts * stopPts * pointValue;
   const pad = n => String(n).padStart(2, '0');
   const dateKey = `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
