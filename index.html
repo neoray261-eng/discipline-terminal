@@ -486,9 +486,6 @@
 
     <h2 class="section-title">מצב היום · חי</h2>
     <div class="grid grid-4" id="todayStats"></div>
-
-    <h2 class="section-title">🤖 בוט · איתותים שנשלחו היום</h2>
-    <div class="card" id="botSignalsToday"></div>
   </section>
 
   <!-- ═════════════════════════ ENTRY ═════════════════════════ -->
@@ -595,13 +592,7 @@
     <h2 class="section-title">🔎 סינון</h2>
     <div class="card">
       <div class="form-row">
-        <label>מקור</label>
-        <select id="journalFilterSource">
-          <option value="all">הכל</option>
-          <option value="manual">רק ידני</option>
-          <option value="bot">רק בוט</option>
-        </select>
-        <label style="min-width:80px;">טווח</label>
+        <label>טווח</label>
         <select id="journalFilterRange">
           <option value="today">היום</option>
           <option value="week">שבוע</option>
@@ -852,18 +843,6 @@
       <button class="btn" onclick="settingsSave()">💾 שמור</button>
     </div>
 
-    <h2 class="section-title">📡 חיבור לבוט (GitHub)</h2>
-    <div class="card">
-      <div class="form-row">
-        <label>URL של signals.json</label>
-        <input type="text" id="s_signalsUrl"
-               value="https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/signals.json">
-      </div>
-      <div class="helper">הכתובת הציבורית של קובץ ה-signals.json ב-GitHub. הטרמינל קורא אותו כל 60 שניות.</div>
-      <button class="btn ghost small" onclick="fetchBotSignals(true)" style="margin-top:8px;">🔄 רענן עכשיו</button>
-      <div id="botFetchStatus" class="helper" style="margin-top:8px;"></div>
-    </div>
-
     <h2 class="section-title">🛡️ טקס הכניסה</h2>
     <div class="card">
       <button class="btn ghost small" onclick="showOathAgain()">🔄 הצג את טקס הכניסה מחדש</button>
@@ -1058,7 +1037,6 @@ function renderToday() {
 
   renderSudsCard();
   renderTodayStats();
-  renderBotSignalsToday();
   renderTakeProfit();
 }
 
@@ -1194,35 +1172,6 @@ function renderTodayStats() {
   `;
 }
 
-function renderBotSignalsToday() {
-  const bot = (state.botCache.data || []).filter(s => {
-    const d = new Date(s.subject || s.ts || s.time || 0);
-    return d.toISOString().slice(0,10) === todayKey();
-  });
-  if (bot.length === 0) {
-    $('botSignalsToday').innerHTML = `<div class="empty-hint">אין איתותים מהבוט היום עדיין.<br><strong>הבוט על Railway 24/7 · יופיע כאן ברגע שיזוהה setup.</strong></div>`;
-    return;
-  }
-  const rows = bot.slice(-10).reverse().map(s => `
-    <tr>
-      <td class="mono">${(s.subject||'').slice(11,16) || '—'}</td>
-      <td><span class="tag bot">${s.bot || 'BOT'}</span></td>
-      <td>${s.symbol || '—'}</td>
-      <td class="${s.direction==='LONG'?'pos':'neg'}">${s.direction || ''}</td>
-      <td class="mono">${fmt(s.entry_price)}</td>
-      <td class="mono">${fmt(s.rr)}</td>
-      <td class="${(s.pnl_usd||0)>0?'pos':(s.pnl_usd||0)<0?'neg':''}">${s.pnl_usd!=null ? fmt$(s.pnl_usd) : s.outcome || 'OPEN'}</td>
-    </tr>`).join('');
-  $('botSignalsToday').innerHTML = `
-    <table class="data">
-      <thead><tr><th>שעה</th><th>בוט</th><th>נכס</th><th>כיוון</th><th>מחיר</th><th>R:R</th><th>תוצאה</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-    <div class="helper" style="margin-top:8px;">
-      מעודכן: ${new Date(state.botCache.fetchedAt).toLocaleTimeString('he-IL')} · ${bot.length} איתותים היום
-    </div>
-  `;
-}
 
 // ═══════════════════════════════ ENTRY TAB ═══════════════════════════════
 
@@ -1454,23 +1403,8 @@ function saveManualLog() {
 // ═══════════════════════════════ JOURNAL TAB ═══════════════════════════════
 
 function renderJournal() {
-  const src = $('journalFilterSource').value;
   const rng = $('journalFilterRange').value;
   let trades = [...state.trades];
-  const bot = (state.botCache.data || []).map(s => ({
-    id: 'bot_' + (s.subject || s.ts),
-    source: 'bot',
-    ts: new Date(s.subject || 0).getTime(),
-    date: (s.subject || '').slice(0,10),
-    playbook_name: s.bot || 'BOT',
-    symbol: s.symbol, direction: s.direction,
-    entry_price: s.entry_price, stop_price: s.stop_price,
-    contracts: s.contracts, rr: s.rr, risk_usd: s.risk_usd,
-    outcome: s.outcome, pnl_usd: s.pnl_usd,
-  }));
-  if (src === 'all' || src === 'bot') trades = trades.concat(bot);
-  if (src === 'bot') trades = trades.filter(t => t.source === 'bot');
-  if (src === 'manual') trades = trades.filter(t => t.source === 'manual');
 
   const now = new Date();
   if (rng === 'today') trades = trades.filter(t => t.date === todayKey());
@@ -1497,7 +1431,6 @@ function renderJournal() {
     return `
     <tr onclick="openReview('${t.id}')">
       <td class="mono">${(t.date||'').slice(5)}</td>
-      <td><span class="tag ${t.source==='bot'?'bot':'manual'}">${t.source==='bot'?'BOT':'IDNI'}</span></td>
       <td>${t.symbol||''}</td>
       <td class="${t.direction==='LONG'?'pos':'neg'}">${t.direction||''}</td>
       <td class="mono">${fmt(t.entry_price)}</td>
@@ -1511,7 +1444,7 @@ function renderJournal() {
   $('journalTable').innerHTML = `
     <table class="data">
       <thead><tr>
-        <th>תאריך</th><th>מקור</th><th>נכס</th><th>כיוון</th><th>כניסה</th><th>R:R</th><th>P&L</th><th>תוצאה</th><th>ציון</th><th>📸</th>
+        <th>תאריך</th><th>נכס</th><th>כיוון</th><th>כניסה</th><th>R:R</th><th>P&L</th><th>תוצאה</th><th>ציון</th><th>📸</th>
       </tr></thead><tbody>${rows}</tbody>
     </table>`;
 }
@@ -1537,13 +1470,8 @@ const MISTAKE_TAGS = [
 let reviewTradeId = null;
 function openReview(id) {
   reviewTradeId = id;
-  const trade = state.trades.find(t => t.id === id) ||
-                (state.botCache.data||[]).find(s => 'bot_' + (s.subject||s.ts) === id);
-  if (!trade || trade.source === 'bot') {
-    alert('עסקת בוט — לא ניתן לערוך ידנית.');
-    return;
-  }
   const t = state.trades.find(x => x.id === id);
+  if (!t) return;
   const isOpen = t.outcome === 'OPEN';
   $('reviewContent').innerHTML = `
     <div class="stat" style="margin-bottom:16px;">
@@ -2097,17 +2025,16 @@ function renderSettings() {
   $('s_coolMin').value = s.coolMin;
   $('s_giveback').value = s.giveback;
   $('s_sudsMax').value = s.sudsMax;
-  $('s_signalsUrl').value = s.signalsUrl;
 }
 function settingsSave() {
   state.settings = {
+    ...state.settings,
     dailyCap: parseFloat($('s_dailyCap').value) || 200,
     maxTrades: parseInt($('s_maxTrades').value) || 2,
     coolAfter: parseInt($('s_coolAfter').value) || 2,
     coolMin: parseInt($('s_coolMin').value) || 15,
     giveback: parseFloat($('s_giveback').value) || 30,
     sudsMax: parseInt($('s_sudsMax').value) || 6,
-    signalsUrl: $('s_signalsUrl').value,
   };
   save(); renderAll();
   alert('✓ נשמר');
@@ -2141,27 +2068,6 @@ function resetAll() {
   location.reload();
 }
 
-// ═══════════════════════════════ BOT FETCH ═══════════════════════════════
-
-async function fetchBotSignals(forceRefresh = false) {
-  const cacheAge = (nowMs() - state.botCache.fetchedAt) / 1000;
-  if (!forceRefresh && cacheAge < 55) return;
-  const status = $('botFetchStatus');
-  if (status) status.textContent = 'מוריד...';
-  try {
-    const r = await fetch(state.settings.signalsUrl + '?_=' + nowMs());
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const data = await r.json();
-    const arr = Array.isArray(data) ? data : (data.signals || []);
-    state.botCache = { fetchedAt: nowMs(), data: arr };
-    save();
-    if (status) status.textContent = `✓ ${arr.length} איתותים · ${new Date().toLocaleTimeString('he-IL')}`;
-    renderAll();
-  } catch (e) {
-    if (status) status.textContent = `❌ שגיאה: ${e.message}`;
-  }
-}
-
 // ═══════════════════════════════ TABS + INIT ═══════════════════════════════
 
 function showTab(name) {
@@ -2192,7 +2098,7 @@ document.addEventListener('input', e => {
 });
 
 document.addEventListener('input', e => {
-  if (['journalFilterSource','journalFilterRange'].includes(e.target.id)) renderJournal();
+  if (e.target.id === 'journalFilterRange') renderJournal();
 });
 
 // Live clock tick — refresh status + cooldown timer every second
@@ -2200,9 +2106,6 @@ setInterval(() => {
   if (document.querySelector('nav.tabs button.active').dataset.tab === 'today') renderToday();
   renderHeader();
 }, 1000);
-
-// Bot fetch every 60s
-setInterval(() => fetchBotSignals(false), 60000);
 
 // ═══════════════════════════════ WELCOME · OATH ═══════════════════════════════
 
@@ -2429,8 +2332,7 @@ function showOathAgain() {
 }
 
 // First load — welcome MUST run first so any downstream exception in
-// renderAll / fetchBotSignals doesn't hide the oath screen.
+// renderAll doesn't hide the oath screen.
 try { maybeShowWelcome(); } catch (e) { console.error('welcome failed', e); }
 try { renderAll(); }         catch (e) { console.error('renderAll failed', e); }
-try { fetchBotSignals(true); } catch (e) { console.error('fetchBotSignals failed', e); }
 </script>
