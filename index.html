@@ -1473,20 +1473,19 @@ function openReview(id) {
       <span class="label">${t.playbook_name} · ${t.symbol} · ${t.direction}</span>
       <span class="value" style="font-size:16px;">${fmt(t.entry_price)} → SL ${fmt(t.stop_price)} · TP ${fmt(t.target_price)}</span>
     </div>
-    ${isOpen ? `
-    <h4 style="margin:16px 0 8px;">סגור את העסקה:</h4>
+    <h4 style="margin:16px 0 8px;">${isOpen ? 'סגור את העסקה:' : '✏️ תוצאה ו-P&L · ניתן לעדכן'}</h4>
     <div class="form-row">
       <label>תוצאה</label>
       <select id="r_outcome">
-        <option value="WIN">WIN · הגיע ליעד</option>
-        <option value="LOSS">LOSS · נפגע בסטופ</option>
+        <option value="WIN" ${t.outcome==='WIN'?'selected':''}>WIN · הגיע ליעד</option>
+        <option value="LOSS" ${t.outcome==='LOSS'?'selected':''}>LOSS · נפגע בסטופ</option>
+        ${isOpen?`<option value="OPEN" selected>OPEN · עדיין פתוחה</option>`:''}
       </select>
     </div>
     <div class="form-row">
       <label>P&L בפועל ($)</label>
-      <input type="number" id="r_pnl" step="0.01">
+      <input type="number" id="r_pnl" step="0.01" value="${!isOpen ? (t.pnl_usd ?? '') : ''}">
     </div>
-    ` : ''}
     <h4 style="margin:16px 0 8px;">📝 סקירה:</h4>
     <div class="form-row">
       <label>ציון ביצוע</label>
@@ -1598,17 +1597,18 @@ document.addEventListener('paste', e => {
 function saveReview() {
   const t = state.trades.find(x => x.id === reviewTradeId);
   if (!t) return;
-  if (t.outcome === 'OPEN') {
-    t.outcome = $('r_outcome').value;
-    t.pnl_usd = parseFloat($('r_pnl').value) || 0;
-    // Trigger cooldown if losing streak reached
-    if (t.outcome === 'LOSS') {
-      const streak = todayLossStreak() + 1;   // +1 because we just closed it
-      if (streak >= state.settings.coolAfter) {
-        state.cooldownUntil = nowMs() + state.settings.coolMin * 60000;
-      }
+  const wasOpen = t.outcome === 'OPEN';
+  const newOutcome = $('r_outcome').value;
+  const newPnl = parseFloat($('r_pnl').value) || 0;
+  // Cooldown fires only on the transition OPEN → LOSS, not on edits of already-closed trades
+  if (wasOpen && newOutcome === 'LOSS') {
+    const streak = todayLossStreak() + 1;
+    if (streak >= state.settings.coolAfter) {
+      state.cooldownUntil = nowMs() + state.settings.coolMin * 60000;
     }
   }
+  t.outcome = newOutcome;
+  t.pnl_usd = newOutcome === 'OPEN' ? 0 : newPnl;
   t.execution_grade = $('r_grade').value;
   t.followed_plan = $('r_plan').value === '1';
   t.mistake_tags = Array.from(document.querySelectorAll('#r_tags .t.on')).map(el => el.dataset.tag);
