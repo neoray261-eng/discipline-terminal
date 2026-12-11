@@ -243,11 +243,35 @@
     vertical-align: middle;
   }
   .shot-thumb:hover { border-color: var(--bull); }
+  .shot-badge {
+    display: inline-block; margin-right: 4px; padding: 1px 6px;
+    background: var(--panel-hi); color: var(--dim); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 10px; vertical-align: middle;
+    font-family: 'JetBrains Mono', monospace;
+  }
   .shot-clear {
     display: inline-block; margin-top: 6px; padding: 4px 10px;
     background: transparent; border: 1px solid var(--border); border-radius: 4px;
     color: var(--muted); font-size: 11px; cursor: pointer;
   }
+  .shot-gallery { display: flex; flex-wrap: wrap; gap: 8px; }
+  .shot-item { position: relative; width: 120px; height: 80px; }
+  .shot-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px;
+    border: 1px solid var(--border); cursor: pointer; }
+  .shot-item img:hover { border-color: var(--bull); }
+  .shot-item .shot-del {
+    position: absolute; top: -6px; left: -6px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--bear); color: white; border: 2px solid var(--panel);
+    font-size: 12px; line-height: 1; cursor: pointer; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .shot-add-more {
+    width: 120px; height: 80px; border: 2px dashed var(--border); border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 12px; cursor: pointer;
+  }
+  .shot-add-more:hover { border-color: var(--bull); color: var(--bull); }
   #shotModal {
     position: fixed; inset: 0; background: rgba(0,0,0,0.92);
     z-index: 300; display: none; align-items: center; justify-content: center;
@@ -1423,8 +1447,10 @@ function renderJournal() {
   }
   const rows = trades.map(t => {
     const isOpen = t.outcome === 'OPEN' || t.outcome == null;
-    const shotCell = t.screenshot
-      ? `<img src="${t.screenshot}" class="shot-thumb" onclick="event.stopPropagation();openShotFull('${t.screenshot.replace(/'/g,"\\'")}')"/>`
+    const shots = _tradeShots(t);
+    const shotCell = shots.length > 0
+      ? `<img src="${shots[0]}" class="shot-thumb" onclick="event.stopPropagation();openShotFull('${shots[0].replace(/'/g,"\\'")}')"/>` +
+        (shots.length > 1 ? `<span class="shot-badge">+${shots.length-1}</span>` : '')
       : '<span style="color:var(--muted);">—</span>';
     return `
     <tr onclick="openReview('${t.id}')">
@@ -1450,16 +1476,25 @@ function renderJournal() {
 
 // ═══════════════════════════════ REVIEW MODAL ═══════════════════════════════
 
+// id = stable identifier saved on the trade (for history + analytics); label = Hebrew UI text.
 const MISTAKE_TAGS = [
-  'revenge', 'chased-entry', 'no-setup', 'moved-stop',
-  'size-too-big', 'held-past-invalidation', 'exit-too-early',
-  'exit-too-late', 'ignored-news', 'overtrade', 'inside-range', 'outside-window',
+  { id: 'revenge',                label: 'נקמה' },
+  { id: 'chased-entry',           label: 'רדיפה אחרי כניסה' },
+  { id: 'no-setup',               label: 'בלי Setup' },
+  { id: 'moved-stop',             label: 'הזזת סטופ' },
+  { id: 'size-too-big',           label: 'גודל גדול מדי' },
+  { id: 'held-past-invalidation', label: 'החזקה אחרי שבירת תיזה' },
+  { id: 'exit-too-early',         label: 'יציאה מוקדמת' },
+  { id: 'exit-too-late',          label: 'יציאה מאוחרת' },
+  { id: 'ignored-news',           label: 'התעלמות מחדשות' },
+  { id: 'overtrade',              label: 'יותר מדי עסקאות' },
+  { id: 'inside-range',           label: 'כניסה בתוך ריינג\' אסיה' },
+  { id: 'outside-window',         label: 'מחוץ לחלון מסחר' },
 ];
 
 let reviewTradeId = null;
 function openReview(id) {
   reviewTradeId = id;
-  pendingShotDataUrl = null;   // reset per-modal-open
   const trade = state.trades.find(t => t.id === id) ||
                 (state.botCache.data||[]).find(s => 'bot_' + (s.subject||s.ts) === id);
   if (!trade || trade.source === 'bot') {
@@ -1505,30 +1540,31 @@ function openReview(id) {
     <div>
       <label style="color:var(--dim);font-size:13px;">טעויות (סמן כמה שרלוונטי):</label>
       <div class="tag-picker" id="r_tags">
-        ${MISTAKE_TAGS.map(tag => `<span class="t" data-tag="${tag}" onclick="this.classList.toggle('on')">${tag}</span>`).join('')}
+        ${MISTAKE_TAGS.map(tag => {
+          const on = (t.mistake_tags||[]).includes(tag.id) ? 'on' : '';
+          return `<span class="t ${on}" data-tag="${tag.id}" onclick="this.classList.toggle('on')">${tag.label}</span>`;
+        }).join('')}
       </div>
     </div>
-    <div class="form-row">
-      <label>מה למדתי?</label>
-      <textarea id="r_notes" placeholder="שיעור אחד במשפט..."></textarea>
+    <div class="form-row" style="align-items:flex-start;">
+      <label style="margin-top:9px;">מה למדתי?</label>
+      <textarea id="r_notes" rows="3" placeholder="שיעור אחד במשפט..."
+        style="color:#E4E7EB;background:#0A0E17;min-height:80px;direction:rtl;text-align:right;line-height:1.5;">${t.review_notes || ''}</textarea>
     </div>
     <div class="form-row">
       <label>SUDS ביציאה</label>
       <input type="number" id="r_exit_suds" min="0" max="10" placeholder="0-10">
     </div>
 
-    <h4 style="margin:16px 0 8px;">📸 צילום מסך של הגרף (אופציונלי):</h4>
-    <div class="shot-drop ${t.screenshot?'has-image':''}" id="shotDrop" onclick="triggerShotUpload()">
-      ${t.screenshot
-        ? `<img src="${t.screenshot}" class="shot-preview" id="shotPreview"><br>
-           <span class="shot-clear" onclick="event.stopPropagation();clearShot()">🗑️ מחק</span>`
-        : `📎 לחץ להעלאה · או הדבק צילום מסך עם <strong style="color:var(--dim);">Ctrl+V</strong>`}
-    </div>
-    <input type="file" id="shotFile" accept="image/*" style="display:none;" onchange="handleShotUpload(event)">
+    <h4 style="margin:16px 0 8px;">📸 צילומי מסך של הגרף (אופציונלי · אפשר כמה):</h4>
+    <div id="shotDrop"></div>
+    <input type="file" id="shotFile" accept="image/*" multiple style="display:none;" onchange="handleShotUpload(event)">
 
     <button class="btn" onclick="saveReview()" style="width:100%;margin-top:12px;">💾 שמור סקירה</button>
     <button class="btn ghost small" onclick="deleteTrade('${t.id}')" style="width:100%;margin-top:8px;">🗑️ מחק עסקה</button>
   `;
+  pendingShots = _tradeShots(t).slice();   // working copy for this modal session
+  renderShotGallery();
   $('reviewModal').classList.add('open');
 }
 function closeReview() {
@@ -1536,45 +1572,64 @@ function closeReview() {
   reviewTradeId = null;
 }
 // ═══════════════════════════════ SCREENSHOT SUPPORT ═══════════════════════════════
+// Trades now hold `screenshots: []` (array of data URLs). Legacy `screenshot` is read on
+// modal open and converted to the array; `pendingShots` is the working copy for the open modal.
 
-let pendingShotDataUrl = null;
+let pendingShots = [];
+
+function _tradeShots(t) {
+  if (Array.isArray(t.screenshots)) return t.screenshots;
+  if (t.screenshot) return [t.screenshot];
+  return [];
+}
+
+function renderShotGallery() {
+  const drop = $('shotDrop');
+  if (!drop) return;
+  const addBtn = `<div class="shot-add-more" onclick="triggerShotUpload()">➕ הוסף<br><span style="font-size:10px;">Ctrl+V להדבקה</span></div>`;
+  if (pendingShots.length === 0) {
+    drop.innerHTML = `<div class="shot-gallery">${addBtn}</div>
+      <div style="color:var(--muted);font-size:11px;margin-top:6px;">אפשר להעלות כמה תמונות ולהדביק עם Ctrl+V</div>`;
+    return;
+  }
+  const items = pendingShots.map((url, i) => `
+    <div class="shot-item">
+      <img src="${url}" onclick="openShotFull('${url.replace(/'/g,"\\'")}')">
+      <button class="shot-del" onclick="event.stopPropagation();removeShot(${i})" title="מחק">✕</button>
+    </div>`).join('');
+  drop.innerHTML = `<div class="shot-gallery">${items}${addBtn}</div>`;
+}
 
 function triggerShotUpload() { $('shotFile').click(); }
 
 function handleShotUpload(e) {
-  const file = e.target.files[0];
-  if (!file) return;
-  _compressAndPreview(file);
+  const files = Array.from(e.target.files || []);
+  files.forEach(f => _compressAndAdd(f));
+  e.target.value = '';   // allow re-selecting the same file
 }
 
-function _compressAndPreview(file) {
+function _compressAndAdd(file) {
   const reader = new FileReader();
   reader.onload = ev => {
     const img = new Image();
     img.onload = () => {
-      // Resize to max 1000px width, JPEG quality 0.7 — keeps localStorage lean
       const MAX_W = 1000;
       const scale = img.width > MAX_W ? MAX_W / img.width : 1;
       const canvas = document.createElement('canvas');
       canvas.width = img.width * scale;
       canvas.height = img.height * scale;
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-      pendingShotDataUrl = canvas.toDataURL('image/jpeg', 0.72);
-      const drop = $('shotDrop');
-      drop.classList.add('has-image');
-      drop.innerHTML = `<img src="${pendingShotDataUrl}" class="shot-preview"><br>
-        <span class="shot-clear" onclick="event.stopPropagation();clearShot()">🗑️ מחק</span>`;
+      pendingShots.push(canvas.toDataURL('image/jpeg', 0.72));
+      renderShotGallery();
     };
     img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
 }
 
-function clearShot() {
-  pendingShotDataUrl = '';
-  const drop = $('shotDrop');
-  drop.classList.remove('has-image');
-  drop.innerHTML = `📎 לחץ להעלאה · או הדבק צילום מסך עם <strong style="color:var(--dim);">Ctrl+V</strong>`;
+function removeShot(i) {
+  pendingShots.splice(i, 1);
+  renderShotGallery();
 }
 
 function openShotFull(dataUrl) {
@@ -1582,14 +1637,14 @@ function openShotFull(dataUrl) {
   $('shotModal').classList.add('open');
 }
 
-// Global Ctrl+V handler when review modal is open
+// Global Ctrl+V handler when review modal is open — adds pasted image to the gallery
 document.addEventListener('paste', e => {
   if (!$('reviewModal').classList.contains('open')) return;
   const items = (e.clipboardData || {}).items || [];
   for (const item of items) {
     if (item.type && item.type.startsWith('image/')) {
       const file = item.getAsFile();
-      if (file) { _compressAndPreview(file); break; }
+      if (file) _compressAndAdd(file);
     }
   }
 });
@@ -1614,10 +1669,8 @@ function saveReview() {
   t.mistake_tags = Array.from(document.querySelectorAll('#r_tags .t.on')).map(el => el.dataset.tag);
   t.review_notes = $('r_notes').value;
   t.exit_suds = parseFloat($('r_exit_suds').value) || null;
-  if (pendingShotDataUrl !== null) {
-    t.screenshot = pendingShotDataUrl;   // '' means user cleared it
-  }
-  pendingShotDataUrl = null;
+  t.screenshots = pendingShots.slice();
+  delete t.screenshot;   // drop legacy single-screenshot field
   save();
   closeReview();
   renderAll();
@@ -1700,7 +1753,10 @@ function renderInsights(week) {
   const tags = {};
   week.forEach(t => (t.mistake_tags || []).forEach(x => tags[x] = (tags[x]||0) + 1));
   const topMistake = Object.entries(tags).sort((a,b) => b[1] - a[1])[0];
-  if (topMistake) insights.push(`🔴 <strong>הטעות הכי נפוצה שלך:</strong> "${topMistake[0]}" קרתה ${topMistake[1]} פעמים השבוע.`);
+  if (topMistake) {
+    const tagLabel = (MISTAKE_TAGS.find(m => m.id === topMistake[0]) || {}).label || topMistake[0];
+    insights.push(`🔴 <strong>הטעות הכי נפוצה שלך:</strong> "${tagLabel}" קרתה ${topMistake[1]} פעמים השבוע.`);
+  }
 
   const byHour = {};
   week.forEach(t => {
@@ -1717,7 +1773,7 @@ function renderInsights(week) {
   const revenge = week.filter(t => (t.mistake_tags || []).includes('revenge'));
   if (revenge.length > 0) {
     const revP = revenge.reduce((s,t) => s + (t.pnl_usd||0), 0);
-    insights.push(`⚠️ <strong>Revenge trades השבוע:</strong> ${revenge.length} עסקאות · ${fmt$(revP)}. כאב מוכיח שזה עולה כסף.`);
+    insights.push(`⚠️ <strong>עסקאות נקמה השבוע:</strong> ${revenge.length} עסקאות · ${fmt$(revP)}. כאב מוכיח שזה עולה כסף.`);
   }
   const followed = week.filter(t => t.followed_plan);
   const notFollowed = week.filter(t => t.followed_plan === false);
