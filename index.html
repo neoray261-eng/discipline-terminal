@@ -523,8 +523,7 @@
 
     <div id="cooldownHost"></div>
 
-    <h2 class="section-title">💼 Take Profit · חי מ-Tradovate</h2>
-    <div id="tpLivePanel"></div>
+    <div id="autoSyncStatus"></div>
 
     <h2 class="section-title">SUDS · צ'ק-אין רגשי (0-10)</h2>
     <div class="card" id="sudsCard"></div>
@@ -1082,94 +1081,136 @@ function renderToday() {
 
   renderSudsCard();
   renderTodayStats();
-  renderTakeProfit();
+  renderAutoSyncStatus();
 }
 
-// ── TAKE PROFIT LIVE PANEL ────────────────────────────────────────────
-// Reads takeprofit_trades.json pushed every 5 min by the TP Tampermonkey
-// userscript running in the user's browser. Shows account balances,
-// P&L today, open positions, sync freshness, and a big button to reopen
-// the Tradovate tab (which the userscript needs open to work).
-var _tpLastData = null;
-async function renderTakeProfit() {
-  const host = $('tpLivePanel');
-  if (!host) return;
-  const url = 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/takeprofit_trades.json?ts=' + Date.now();
+// ── AUTO-SYNC FROM TRADOVATE ──────────────────────────────────────────
+// Polls tradovate_trades.json (written by the Tampermonkey userscript running
+// on TradingView/Tradovate) and imports NEW trades into state.trades so they
+// show up in the Journal automatically. Dedupes on trade.id. The userscript's
+// payload file is still named `takeprofit_trades.json` for legacy reasons
+// (same file, now also carries Lucid-account fills).
+const AUTO_SYNC_URL = 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/takeprofit_trades.json';
+var _lastSyncInfo = null;
+
+// Convert a userscript trade into the discipline-terminal trade shape.
+function _syncedTradeToJournal(st) {
+  const entryMs  = st.entry_ts ? new Date(st.entry_ts).getTime() : Date.now();
+  // Contract root — userscript logs contractId; fall back to MNQ (user's main symbol).
+  const symbol   = (typeof st.symbol === 'string' && st.symbol) ? st.symbol : 'MNQ';
+  const ptValue  = { MNQ:2, MES:5, MGC:10, MCL:100, NQ:20, ES:50, GC:100 }[symbol] || 2;
+  const contracts = st.contracts || 0;
+  const pnlUsd = (st.pts_diff != null && contracts)
+    ? st.pts_diff * ptValue * contracts
+    : (st.pnl_usd || 0);
+  return {
+    id:            'auto_' + st.id,                      // 'auto_tp_<fillId>' — stable, dedup key
+    source:        'auto',
+    auto_synced:   true,
+    account:       st.account || null,
+    ts:            entryMs,
+    date:          st.date || new Date(entryMs).toISOString().slice(0,10),
+    playbook_id:   null,
+    playbook_name: 'סונכרן אוטומטית',
+    symbol,
+    direction:     st.direction || null,
+    entry_price:   st.entry_price,
+    exit_price:    st.exit_price,
+    stop_price:    null, target_price: null,
+    stop_pts:      null, target_pts:   null,
+    contracts,
+    rr:            0,
+    risk_usd:      0,
+    outcome:       st.outcome === 'BE' ? 'WIN' : (st.outcome || 'OPEN'),
+    pnl_usd:       pnlUsd,
+    entry_suds:    null, exit_suds: null,
+    execution_grade: null, mistake_tags: [], review_notes: '',
+    followed_plan: null,
+  };
+}
+
+async function syncAutoTrades() {
   let d = null;
   try {
-    const r = await fetch(url, { cache: 'no-store' });
+    const r = await fetch(AUTO_SYNC_URL + '?ts=' + Date.now(), { cache: 'no-store' });
     if (r.ok) d = await r.json();
   } catch(e) {}
-  if (!d || !Array.isArray(d.accounts)) {
-    host.innerHTML = `<div class="card warn">
-      <div style="margin-bottom:8px;">אין עדיין נתוני Take Profit חיים.</div>
-      <a href="https://trader.tradovate.com/" target="_blank" rel="noopener"
-         style="display:inline-block;padding:8px 16px;font-weight:700;background:rgba(0,217,163,0.15);color:var(--bull);border:1px solid var(--bull);border-radius:6px;text-decoration:none;">
-        ▶ פתח Tradovate
-      </a>
+  if (!d || !Array.isArray(d.trades)) {
+    _lastSyncInfo = { ok: false, msg: 'אין קובץ סנכרון זמין' };
+    renderAutoSyncStatus();
+    return;
+  }
+  // Build an id set of what we already have to avoid O(n²) scan
+  const have = new Set(state.trades.map(t => t.id));
+  let added = 0;
+  for (const st of d.trades) {
+    const mapped = _syncedTradeToJournal(st);
+    if (!have.has(mapped.id)) {
+      state.trades.push(mapped);
+      have.add(mapped.id);
+      added++;
+    }
+  }
+  const mins = d.generated_at
+    ? Math.round((Date.now() - new Date(d.generated_at).getTime()) / 60000)
+    : null;
+  _lastSyncInfo = {
+    ok: true, added, total: d.trades.length,
+    mins,
+    stale: mins == null || mins > 60,
+  };
+  if (added > 0) save();
+  renderAutoSyncStatus();
+  // Only re-render the full UI if we actually added trades — avoids flicker.
+  if (added > 0) {
+    const active = document.querySelector('nav.tabs button.active');
+    if (active && (active.dataset.tab === 'journal' || active.dataset.tab === 'analytics')) {
+      renderAll();
+    }
+  }
+}
+
+function renderAutoSyncStatus() {
+  const host = $('autoSyncStatus');
+  if (!host) return;
+  const info = _lastSyncInfo;
+  if (!info) {
+    host.innerHTML = '';
+    return;
+  }
+  if (!info.ok) {
+    host.innerHTML = `<div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--star);">⚠️ ${info.msg}</span>
+        <a href="https://www.tradingview.com/" target="_blank" rel="noopener"
+           style="padding:6px 12px;font-size:12px;background:rgba(0,217,163,0.12);color:var(--bull);border:1px solid var(--bull);border-radius:6px;text-decoration:none;">
+          פתח TradingView
+        </a>
+      </div>
     </div>`;
     return;
   }
-  _tpLastData = d;
-  const when = new Date(d.generated_at);
-  const mins = Math.round((Date.now() - when.getTime()) / 60000);
-  const stale = mins > 60;
-  const stamp = mins < 2 ? 'סונכרן עכשיו'
-              : mins < 60 ? `סונכרן לפני ${mins} דק'`
-                          : `סונכרן לפני ${Math.round(mins/60)} שע' — ישן!`;
-  const openPos = d.accounts.reduce((n,a) => n + ((a.open_positions||[]).length), 0);
-
-  const accountsHtml = d.accounts.map(a => {
-    const pnl = a.realized_pnl_today || 0;
-    const pnlColor = pnl > 0 ? 'var(--bull)' : pnl < 0 ? 'var(--bear)' : 'var(--muted)';
-    const pnlSign = pnl > 0 ? '+' : pnl < 0 ? '-' : '';
-    const bal = (a.balance_current || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    return `
-      <div class="card">
-        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--bull);letter-spacing:1px;margin-bottom:8px;">${a.name}</div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
-          <span class="label" style="color:var(--muted);font-size:11px;">יתרה</span>
-          <span class="mono" style="font-size:22px;font-weight:700;">$${bal}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
-          <span class="label" style="color:var(--muted);font-size:11px;">רווח היום</span>
-          <span class="mono" style="font-size:14px;font-weight:700;color:${pnlColor};">${pnlSign}$${Math.abs(pnl).toFixed(2)}</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:baseline;">
-          <span class="label" style="color:var(--muted);font-size:11px;">עסקאות היום</span>
-          <span class="mono" style="font-size:14px;color:var(--info);">${a.fills_today || 0}</span>
-        </div>
-        ${(a.open_positions && a.open_positions.length) ? `
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--star);">
-            ⚡ ${a.open_positions.length} פוזיציות פתוחות
-          </div>` : ''}
-      </div>`;
-  }).join('');
-
-  host.innerHTML = `
-    <div class="card ok" style="margin-bottom:12px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span class="mono" style="font-size:11px;color:${stale ? 'var(--star)' : 'var(--bull)'};letter-spacing:1px;">
-          ${stale ? '⚠️ ' : '✓ '} ${stamp}
-        </span>
-        <a href="https://trader.tradovate.com/" target="_blank" rel="noopener"
-           style="padding:8px 16px;font-weight:700;font-size:13px;background:rgba(0,217,163,0.15);color:var(--bull);border:1px solid var(--bull);border-radius:6px;text-decoration:none;letter-spacing:0.5px;">
-          ▶ פתח Tradovate
-        </a>
-      </div>
-      ${stale ? `
-        <div style="margin-top:10px;padding:8px 12px;background:rgba(255,180,84,0.1);border:1px solid rgba(255,180,84,0.4);border-radius:6px;font-size:12px;color:var(--star);">
-          הסנכרון עצר לפני מעל שעה — כנראה סגרת את הטאב של Tradovate. לחץ על ▶ למעלה כדי לחדש.
-        </div>` : ''}
+  const color = info.stale ? 'var(--star)' : 'var(--bull)';
+  const icon  = info.stale ? '⚠️' : '✓';
+  const when  = info.mins == null ? '—'
+              : info.mins < 2 ? 'עכשיו'
+              : info.mins < 60 ? `לפני ${info.mins} דק'`
+              : `לפני ${Math.round(info.mins/60)} שע'`;
+  const addedText = info.added > 0 ? `· <strong style="color:var(--bull);">+${info.added} חדשות</strong>` : '';
+  host.innerHTML = `<div class="card" style="margin-bottom:12px;padding:10px 14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;">
+      <span style="color:${color};">
+        ${icon} סנכרון אוטומטי מ-Tradovate · ${when} · ${info.total} עסקאות סה"כ ${addedText}
+      </span>
+      ${info.stale ? `<a href="https://www.tradingview.com/" target="_blank" rel="noopener"
+        style="padding:4px 10px;font-size:11px;background:rgba(0,217,163,0.12);color:var(--bull);border:1px solid var(--bull);border-radius:6px;text-decoration:none;">
+        פתח TradingView</a>` : ''}
     </div>
-    <div class="grid grid-2">${accountsHtml}</div>
-  `;
+  </div>`;
 }
-// Auto-refresh every 60 seconds while the "היום" tab is active
-setInterval(() => {
-  const activeTab = document.querySelector('nav.tabs button.active');
-  if (activeTab && activeTab.dataset.tab === 'today') renderTakeProfit();
-}, 60000);
+
+// Auto-sync every 60 seconds (regardless of active tab, so trades appear fast)
+setInterval(syncAutoTrades, 60000);
 
 function renderSudsCard() {
   const key = 'dt_suds_' + todayKey();
@@ -1473,9 +1514,10 @@ function renderJournal() {
       ? `<img src="${shots[0]}" class="shot-thumb" onclick="event.stopPropagation();openShotFull('${shots[0].replace(/'/g,"\\'")}')"/>` +
         (shots.length > 1 ? `<span class="shot-badge">+${shots.length-1}</span>` : '')
       : '<span style="color:var(--muted);">—</span>';
+    const autoIcon = t.auto_synced ? '<span title="סונכרן אוטומטית" style="color:var(--info);margin-left:4px;">⚡</span>' : '';
     return `
     <tr onclick="openReview('${t.id}')">
-      <td class="mono">${(t.date||'').slice(5)}</td>
+      <td class="mono">${autoIcon}${(t.date||'').slice(5)}</td>
       <td>${t.symbol||''}</td>
       <td class="${t.direction==='LONG'?'pos':'neg'}">${t.direction||''}</td>
       <td class="mono">${fmt(t.entry_price)}</td>
@@ -2417,4 +2459,5 @@ function showOathAgain() {
 // renderAll doesn't hide the oath screen.
 try { maybeShowWelcome(); } catch (e) { console.error('welcome failed', e); }
 try { renderAll(); }         catch (e) { console.error('renderAll failed', e); }
+try { syncAutoTrades(); }    catch (e) { console.error('syncAutoTrades failed', e); }
 </script>
