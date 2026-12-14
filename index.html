@@ -273,6 +273,11 @@
   }
   .shot-add-more:hover { border-color: var(--bull); color: var(--bull); }
 
+  /* CSV drop zone */
+  .csv-drop { transition: all 0.15s ease; border: 1px solid var(--border); }
+  .csv-drop.dragover { border-color: var(--bull); background: rgba(0,217,163,0.06);
+    box-shadow: 0 0 0 1px var(--bull); }
+
   /* Heatmaps */
   .hm-wrap { overflow-x: auto; padding: 4px 0; direction: ltr; }
   .hm-grid { display: inline-grid; gap: 2px; font-size: 10px;
@@ -633,6 +638,21 @@
         <button class="btn" style="width:100%;margin-top:12px;" onclick="saveManualLog()">💾 שמור ליומן</button>
       </div>
     </div>
+
+    <div class="card csv-drop" id="csvDropZone" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;">
+          <h2 class="section-title" style="margin:0 0 6px;">📥 ייבא CSV מ-Tradovate</h2>
+          <div class="helper" style="font-size:11px;color:var(--muted);">
+            Tradovate → Reports → Performance → Export. גרור קובץ לכאן או לחץ "בחר קובץ". עסקאות קיימות מזוהות ולא נכפלות.
+          </div>
+        </div>
+        <button class="btn" onclick="triggerCsvUpload()">בחר קובץ</button>
+        <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none;" onchange="handleCsvUpload(event)">
+      </div>
+      <div id="csvImportStatus" style="margin-top:10px;display:none;font-size:12px;"></div>
+    </div>
+
     <h2 class="section-title">🔎 סינון</h2>
     <div class="card">
       <div class="form-row">
@@ -1485,6 +1505,149 @@ function saveManualLog() {
   renderAll();
   alert('✓ העסקה נוספה ליומן');
 }
+
+// ═══════════════════════════════ CSV IMPORT (Tradovate Performance) ═══════════════════════════════
+// Tradovate's "Performance" export has one row per round-trip trade. Map it into
+// the terminal's trade shape, dedupe on buyFillId+sellFillId (stable across re-imports).
+
+function _tradovateTs(s) {
+  const t = (s || '').trim();
+  if (!t) return 0;
+  const parts = t.split(' ');
+  const [mm, dd, yyyy] = (parts[0] || '').split('/');
+  const [hh, mi, ss] = (parts[1] || '0:0:0').split(':');
+  return new Date(+yyyy, +mm - 1, +dd, +hh || 0, +mi || 0, +ss || 0).getTime();
+}
+
+function _parsePnl(s) {
+  const t = (s || '').trim();
+  if (!t) return 0;
+  // "$(26.50)" = -$26.50 (accounting notation); "$312.50" = +$312.50
+  const neg = t.startsWith('$(');
+  const n = parseFloat(t.replace(/[$(),\s]/g, ''));
+  return isNaN(n) ? 0 : (neg ? -n : n);
+}
+
+function parseTradovateCsv(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h => h.trim());
+  const col = name => headers.indexOf(name);
+  const i = {
+    symbol: col('symbol'), buyFillId: col('buyFillId'), sellFillId: col('sellFillId'),
+    qty: col('qty'), buyPrice: col('buyPrice'), sellPrice: col('sellPrice'),
+    pnl: col('pnl'), boughtTs: col('boughtTimestamp'), soldTs: col('soldTimestamp'),
+  };
+  // Minimum required columns to be a Tradovate Performance CSV
+  for (const k of ['symbol','buyFillId','sellFillId','qty','buyPrice','sellPrice','pnl','boughtTs','soldTs']) {
+    if (i[k] < 0) throw new Error(`חסרה עמודה חובה: ${k === 'boughtTs' ? 'boughtTimestamp' : k === 'soldTs' ? 'soldTimestamp' : k}`);
+  }
+  const trades = [];
+  for (let r = 1; r < lines.length; r++) {
+    const cols = lines[r].split(',');
+    if (cols.length < headers.length) continue;
+    const rawSymbol = (cols[i.symbol] || '').trim();
+    // Strip futures contract code: MNQZ6→MNQ, MCLF7→MCL, MESZ6→MES, MGCG7→MGC …
+    const symbol = rawSymbol.replace(/[FGHJKMNQUVXZ]\d+$/, '');
+    const boughtTs = _tradovateTs(cols[i.boughtTs]);
+    const soldTs   = _tradovateTs(cols[i.soldTs]);
+    // Direction: whichever side happened FIRST is the entry. Sold first → SHORT.
+    const direction = (boughtTs > soldTs) ? 'SHORT' : 'LONG';
+    const buyPrice  = parseFloat(cols[i.buyPrice]);
+    const sellPrice = parseFloat(cols[i.sellPrice]);
+    const entry = direction === 'LONG' ? buyPrice  : sellPrice;
+    const exit  = direction === 'LONG' ? sellPrice : buyPrice;
+    const entryTs = direction === 'LONG' ? boughtTs : soldTs;
+    const pnl = _parsePnl(cols[i.pnl]);
+    const contracts = parseInt(cols[i.qty]) || 0;
+    const id = 'csv_' + (cols[i.buyFillId] || '').trim() + '_' + (cols[i.sellFillId] || '').trim();
+    const dateKey = entryTs
+      ? new Date(entryTs - new Date(entryTs).getTimezoneOffset()*60000).toISOString().slice(0,10)
+      : todayKey();
+    trades.push({
+      id, source: 'auto', auto_synced: true,
+      ts: entryTs, date: dateKey,
+      playbook_id: null,
+      playbook_name: 'ייבוא מ-Tradovate',
+      symbol, direction,
+      entry_price: entry, exit_price: exit,
+      stop_price: null, target_price: null,
+      stop_pts: null, target_pts: null,
+      contracts,
+      rr: 0, risk_usd: 0,
+      outcome: pnl > 0 ? 'WIN' : pnl < 0 ? 'LOSS' : 'WIN',
+      pnl_usd: pnl,
+      entry_suds: null, exit_suds: null,
+      execution_grade: null, mistake_tags: [], review_notes: '',
+      followed_plan: null,
+    });
+  }
+  return trades;
+}
+
+function importTradovateCsv(text) {
+  const status = $('csvImportStatus');
+  let parsed;
+  try {
+    parsed = parseTradovateCsv(text);
+  } catch (e) {
+    status.style.display = 'block';
+    status.innerHTML = `<span style="color:var(--bear);">❌ ${e.message}</span>`;
+    return;
+  }
+  const have = new Set(state.trades.map(t => t.id));
+  let added = 0, dup = 0;
+  for (const t of parsed) {
+    if (have.has(t.id)) { dup++; continue; }
+    state.trades.push(t);
+    have.add(t.id);
+    added++;
+  }
+  if (added > 0) save();
+  renderAll();
+  status.style.display = 'block';
+  status.innerHTML = `<span style="color:var(--bull);">✓ נוספו ${added} עסקאות חדשות</span>` +
+    (dup > 0 ? `<span style="color:var(--muted);"> · ${dup} כבר היו ביומן (דולגו)</span>` : '') +
+    `<span style="color:var(--muted);"> · סה"כ ${parsed.length} בקובץ</span>`;
+}
+
+function triggerCsvUpload() { $('csvFile').click(); }
+
+function handleCsvUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  _readCsvFile(file);
+  e.target.value = '';
+}
+
+function _readCsvFile(file) {
+  const reader = new FileReader();
+  reader.onload = ev => importTradovateCsv(ev.target.result);
+  reader.onerror = () => {
+    const s = $('csvImportStatus');
+    s.style.display = 'block';
+    s.innerHTML = `<span style="color:var(--bear);">❌ לא ניתן לקרוא את הקובץ</span>`;
+  };
+  reader.readAsText(file);
+}
+
+// Drag-and-drop on the whole drop zone
+document.addEventListener('DOMContentLoaded', () => {
+  const zone = document.getElementById('csvDropZone');
+  if (!zone) return;
+  ['dragenter','dragover'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.add('dragover');
+  }));
+  ['dragleave','drop'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.remove('dragover');
+  }));
+  zone.addEventListener('drop', e => {
+    const file = (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+    if (file) _readCsvFile(file);
+  });
+});
 
 // ═══════════════════════════════ JOURNAL TAB ═══════════════════════════════
 
