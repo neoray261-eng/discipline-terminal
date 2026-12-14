@@ -1528,9 +1528,11 @@ function _parsePnl(s) {
   return isNaN(n) ? 0 : (neg ? -n : n);
 }
 
+const CSV_MIN_DURATION_MS = 30 * 1000;   // skip trades shorter than this (likely accidental/scratch)
+
 function parseTradovateCsv(text) {
   const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
-  if (lines.length < 2) return [];
+  if (lines.length < 2) return { trades: [], shortSkipped: 0 };
   const headers = lines[0].split(',').map(h => h.trim());
   const col = name => headers.indexOf(name);
   const i = {
@@ -1543,6 +1545,7 @@ function parseTradovateCsv(text) {
     if (i[k] < 0) throw new Error(`חסרה עמודה חובה: ${k === 'boughtTs' ? 'boughtTimestamp' : k === 'soldTs' ? 'soldTimestamp' : k}`);
   }
   const trades = [];
+  let shortSkipped = 0;
   for (let r = 1; r < lines.length; r++) {
     const cols = lines[r].split(',');
     if (cols.length < headers.length) continue;
@@ -1551,6 +1554,10 @@ function parseTradovateCsv(text) {
     const symbol = rawSymbol.replace(/[FGHJKMNQUVXZ]\d+$/, '');
     const boughtTs = _tradovateTs(cols[i.boughtTs]);
     const soldTs   = _tradovateTs(cols[i.soldTs]);
+    // Skip very-short round trips — the user doesn't want accidental in/out noise
+    if (boughtTs && soldTs && Math.abs(boughtTs - soldTs) < CSV_MIN_DURATION_MS) {
+      shortSkipped++; continue;
+    }
     // Direction: whichever side happened FIRST is the entry. Sold first → SHORT.
     const direction = (boughtTs > soldTs) ? 'SHORT' : 'LONG';
     const buyPrice  = parseFloat(cols[i.buyPrice]);
@@ -1582,7 +1589,7 @@ function parseTradovateCsv(text) {
       followed_plan: null,
     });
   }
-  return trades;
+  return { trades, shortSkipped };
 }
 
 function importTradovateCsv(text) {
@@ -1597,7 +1604,7 @@ function importTradovateCsv(text) {
   }
   const have = new Set(state.trades.map(t => t.id));
   let added = 0, dup = 0;
-  for (const t of parsed) {
+  for (const t of parsed.trades) {
     if (have.has(t.id)) { dup++; continue; }
     state.trades.push(t);
     have.add(t.id);
@@ -1605,10 +1612,13 @@ function importTradovateCsv(text) {
   }
   if (added > 0) save();
   renderAll();
+  const totalInFile = parsed.trades.length + parsed.shortSkipped;
+  const parts = [`<span style="color:var(--bull);">✓ נוספו ${added} עסקאות חדשות</span>`];
+  if (dup > 0) parts.push(`<span style="color:var(--muted);">${dup} כבר היו ביומן</span>`);
+  if (parsed.shortSkipped > 0) parts.push(`<span style="color:var(--star);">${parsed.shortSkipped} קצרות מ-30 שניות (דולגו)</span>`);
+  parts.push(`<span style="color:var(--muted);">סה"כ ${totalInFile} בקובץ</span>`);
   status.style.display = 'block';
-  status.innerHTML = `<span style="color:var(--bull);">✓ נוספו ${added} עסקאות חדשות</span>` +
-    (dup > 0 ? `<span style="color:var(--muted);"> · ${dup} כבר היו ביומן (דולגו)</span>` : '') +
-    `<span style="color:var(--muted);"> · סה"כ ${parsed.length} בקובץ</span>`;
+  status.innerHTML = parts.join(' · ');
 }
 
 function triggerCsvUpload() { $('csvFile').click(); }
