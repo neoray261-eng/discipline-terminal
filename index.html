@@ -293,15 +293,57 @@
   .hm-legend { display: flex; align-items: center; justify-content: center;
     gap: 4px; margin-top: 10px; font-size: 11px; color: var(--muted); }
   .hm-legend .sq { width: 14px; height: 14px; border-radius: 2px; }
-  .hm-cal { display: inline-grid; gap: 3px;
-    grid-template-rows: 14px repeat(7, 15px); }
-  .hm-cal-cell { border-radius: 3px; background: rgba(31,37,54,0.4); }
-  .hm-cal-cell:hover { outline: 1px solid var(--text); outline-offset: 1px; }
-  .hm-cal-month { font-family: 'JetBrains Mono', monospace; font-size: 10px;
-    color: var(--muted); white-space: nowrap; align-self: end; }
-  .hm-cal-wd { font-family: 'JetBrains Mono', monospace; font-size: 10px;
-    color: var(--muted); display: flex; align-items: center;
-    justify-content: center; }
+  /* Monthly calendar — Lucid style */
+  .cal-nav { display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; }
+  .cal-nav .title { font-family: 'JetBrains Mono', monospace; font-size: 14px;
+    color: var(--text); letter-spacing: 1px; text-transform: uppercase; }
+  .cal-nav button { background: var(--panel-hi); border: 1px solid var(--border);
+    color: var(--dim); width: 32px; height: 32px; border-radius: 6px;
+    font-size: 14px; cursor: pointer; transition: all 0.15s; }
+  .cal-nav button:hover { border-color: var(--bull); color: var(--text); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .cal-wd-head { font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--muted); text-align: center; letter-spacing: 2px;
+    padding: 6px 0 10px; text-transform: uppercase; }
+  .cal-day { aspect-ratio: 1.15 / 1; min-height: 80px; padding: 10px;
+    background: var(--panel-hi); border: 1px solid var(--border);
+    border-radius: 8px; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start; gap: 2px;
+    transition: all 0.15s; position: relative; }
+  .cal-day.empty { background: transparent; border-color: transparent; }
+  .cal-day.hasData { cursor: pointer; }
+  .cal-day.hasData:hover { transform: translateY(-2px); }
+  .cal-day.win { background: rgba(0,217,163,0.08);
+    border-color: rgba(0,217,163,0.35);
+    box-shadow: 0 0 0 1px rgba(0,217,163,0.08) inset; }
+  .cal-day.loss { background: rgba(255,92,122,0.08);
+    border-color: rgba(255,92,122,0.35);
+    box-shadow: 0 0 0 1px rgba(255,92,122,0.08) inset; }
+  .cal-day .daynum { font-size: 15px; font-weight: 700; color: var(--text);
+    line-height: 1; margin-bottom: 4px; }
+  .cal-day .pnl { font-size: 15px; font-weight: 700; line-height: 1; }
+  .cal-day .pnl.win { color: var(--bull); }
+  .cal-day .pnl.loss { color: var(--bear); }
+  .cal-day .wr { font-size: 11px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; letter-spacing: 0.5px; }
+  .cal-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    margin-top: 16px; }
+  .cal-summary .stat { padding: 10px; background: var(--panel-hi);
+    border: 1px solid var(--border); border-radius: 6px; text-align: center; }
+  .cal-summary .stat .lbl { font-size: 10px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .cal-summary .stat .val { font-size: 16px; font-weight: 700; color: var(--text);
+    font-family: 'JetBrains Mono', monospace; }
+  .cal-summary .stat .val.pos { color: var(--bull); }
+  .cal-summary .stat .val.neg { color: var(--bear); }
+  @media (max-width: 700px) {
+    .cal-day { padding: 6px; min-height: 60px; }
+    .cal-day .daynum { font-size: 12px; }
+    .cal-day .pnl { font-size: 12px; }
+    .cal-day .wr { font-size: 9px; }
+    .cal-summary { grid-template-columns: repeat(2, 1fr); }
+  }
   .hm-tip { position: absolute; bottom: calc(100% + 4px); left: 50%;
     transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border);
     border-radius: 4px; padding: 4px 8px; font-size: 11px; color: var(--text);
@@ -624,7 +666,7 @@
     <h2 class="section-title">🔥 מפת חום · יום × שעה</h2>
     <div class="card" id="heatmapDayHour"></div>
 
-    <h2 class="section-title">📅 לוח שנה · P&L יומי</h2>
+    <h2 class="section-title">📅 Trading Calendar · P&L חודשי</h2>
     <div class="card" id="heatmapCalendar"></div>
 
     <h2 class="section-title">🎯 Setup × סימבול</h2>
@@ -1868,75 +1910,104 @@ function renderHeatmapDayHour(trades) {
   host.innerHTML = html;
 }
 
-// 2) CALENDAR — last 26 weeks as columns, 7 days per column, colored by daily P&L
+// 2) MONTHLY TRADING CALENDAR — Lucid-style: big cells with P&L + WR per day, month navigation
+let _calMonth = null;  // the Date for the 1st of the currently-shown month; null = this month
+
+function calNav(delta) {
+  const base = _calMonth || (() => { const d = new Date(); d.setDate(1); d.setHours(0,0,0,0); return d; })();
+  _calMonth = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+  renderAnalytics();
+}
+function calReset() { _calMonth = null; renderAnalytics(); }
+
 function renderHeatmapCalendar(trades) {
   const host = $('heatmapCalendar');
-  if (!trades.length) {
-    host.innerHTML = `<div class="empty-hint">אין עסקאות סגורות.</div>`;
-    return;
+  // Initialize current month (first-of-month at midnight) if not navigated yet
+  if (!_calMonth) {
+    _calMonth = new Date();
+    _calMonth.setDate(1); _calMonth.setHours(0,0,0,0);
   }
-  const WEEKS = 26;
-  const today = new Date(); today.setHours(0,0,0,0);
-  // Align end of grid to Saturday of this week (JS Sat=6)
-  const endSat = new Date(today); endSat.setDate(endSat.getDate() + (6 - today.getDay()));
-  const start = new Date(endSat); start.setDate(start.getDate() - (WEEKS * 7 - 1));
+  const monthDate = _calMonth;
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  const monthsHe = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+  const wdays = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
 
-  // Aggregate P&L by date key yyyy-mm-dd
-  const byDay = {};
+  // Per-day aggregates for this month only
+  const byDay = {};   // key = day-of-month → { pnl, wins, losses, count }
   trades.forEach(t => {
     const d = new Date(t.ts);
-    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-    byDay[key] = (byDay[key] || 0) + (t.pnl_usd || 0);
+    if (d.getFullYear() !== year || d.getMonth() !== month) return;
+    const key = d.getDate();
+    byDay[key] = byDay[key] || { pnl: 0, wins: 0, losses: 0, count: 0 };
+    byDay[key].pnl += t.pnl_usd || 0;
+    byDay[key].count++;
+    if (t.outcome === 'WIN') byDay[key].wins++;
+    if (t.outcome === 'LOSS') byDay[key].losses++;
   });
-  const maxAbs = Math.max(0.01, ...Object.values(byDay).map(v => Math.abs(v)));
 
-  // Build ONE unified grid: row 1 = month labels, col 1 = weekday labels, rest = day cells
-  const months = ['ינו','פבר','מרץ','אפר','מאי','יונ','יול','אוג','ספט','אוק','נוב','דצמ'];
-  const wdays = ['א','ב','ג','ד','ה','ו','ש'];
-  const cols = `20px repeat(${WEEKS}, 15px)`;
+  // Build the month grid — first cell = 1st of month, prefixed with empties up to its weekday
+  const firstDow = new Date(year, month, 1).getDay();        // 0=Sun..6=Sat
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
 
-  let html = `<div class="hm-wrap"><div class="hm-cal" style="grid-template-columns:${cols};">`;
-  // Top-left corner (empty)
-  html += `<div></div>`;
-  // Month labels in row 1 — each anchored to the week column where its first day falls
-  let lastMonth = -1;
-  for (let w = 0; w < WEEKS; w++) {
-    const colDate = new Date(start); colDate.setDate(colDate.getDate() + w * 7);
-    const m = colDate.getMonth();
-    if (m !== lastMonth) {
-      html += `<div class="hm-cal-month" style="grid-row:1;grid-column:${w+2};">${months[m]}</div>`;
-      lastMonth = m;
-    }
-  }
-  // Weekday labels in col 1 (rows 2-8)
-  for (let d = 0; d < 7; d++) {
-    html += `<div class="hm-cal-wd" style="grid-row:${d+2};grid-column:1;">${wdays[d]}</div>`;
-  }
+  let cellsHtml = '';
+  // Empty leading cells
+  for (let i = 0; i < firstDow; i++) cellsHtml += `<div class="cal-day empty"></div>`;
   // Day cells
-  for (let w = 0; w < WEEKS; w++) {
-    for (let d = 0; d < 7; d++) {
-      const day = new Date(start); day.setDate(day.getDate() + w * 7 + d);
-      if (day > endSat) continue;   // leave the grid cell empty (future days)
-      const key = `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;
-      const pnl = byDay[key] || 0;
-      const bg = pnl === 0 ? 'rgba(31,37,54,0.4)' : _hmColor(pnl, maxAbs);
-      const dateHe = day.toLocaleDateString('he-IL');
-      html += `<div class="hm-cal-cell" style="grid-row:${d+2};grid-column:${w+2};background:${bg};"
-        title="${dateHe} · ${pnl ? fmt$(pnl) : 'ללא עסקאות'}"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const c = byDay[d];
+    if (!c) {
+      cellsHtml += `<div class="cal-day"><div class="daynum">${d}</div></div>`;
+    } else {
+      const isWin = c.pnl >= 0;
+      const wr = c.count ? Math.round(c.wins / c.count * 100) : 0;
+      const sign = c.pnl >= 0 ? '' : '-';
+      const amt = Math.abs(c.pnl).toLocaleString('en', { maximumFractionDigits: 2 });
+      cellsHtml += `<div class="cal-day hasData ${isWin?'win':'loss'}"
+        title="${d}/${month+1}/${year} · ${c.wins}W ${c.losses}L">
+        <div class="daynum">${d}</div>
+        <div class="pnl ${isWin?'win':'loss'}">${sign}$${amt}</div>
+        <div class="wr">${wr}%</div>
+      </div>`;
     }
   }
-  html += `</div></div>`;
-  html += `<div class="hm-legend">
-    <span>פחות</span>
-    <span class="sq" style="background:rgba(255,92,122,0.95);"></span>
-    <span class="sq" style="background:rgba(255,92,122,0.55);"></span>
-    <span class="sq" style="background:var(--panel-hi);"></span>
-    <span class="sq" style="background:rgba(0,217,163,0.55);"></span>
-    <span class="sq" style="background:rgba(0,217,163,0.95);"></span>
-    <span>יותר</span>
-  </div>`;
-  html += `<div class="helper" style="margin-top:8px;">26 שבועות אחרונים. כל ריבוע = יום. רחף לפרטים.</div>`;
-  host.innerHTML = html;
+  // Trailing empty cells to complete last week
+  const used = firstDow + daysInMonth;
+  const trail = (7 - (used % 7)) % 7;
+  for (let i = 0; i < trail; i++) cellsHtml += `<div class="cal-day empty"></div>`;
+
+  // Month totals for the summary strip
+  const monthTrades = Object.values(byDay);
+  const activeDays = monthTrades.length;
+  const totalPnl = monthTrades.reduce((s, c) => s + c.pnl, 0);
+  const totalWins = monthTrades.reduce((s, c) => s + c.wins, 0);
+  const totalLosses = monthTrades.reduce((s, c) => s + c.losses, 0);
+  const totalTrades = totalWins + totalLosses;
+  const monthWR = totalTrades ? Math.round(totalWins / totalTrades * 100) : 0;
+  const totalClass = totalPnl > 0 ? 'pos' : totalPnl < 0 ? 'neg' : '';
+  const totalSign = totalPnl >= 0 ? '+' : '-';
+  const totalAmt = Math.abs(totalPnl).toLocaleString('en', { maximumFractionDigits: 0 });
+
+  host.innerHTML = `
+    <div class="cal-nav">
+      <button onclick="calNav(-1)" title="חודש קודם">←</button>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="title">${monthsHe[month]} ${year}</div>
+        <button onclick="calReset()" title="היום" style="width:auto;padding:0 12px;font-size:11px;">היום</button>
+      </div>
+      <button onclick="calNav(1)" title="חודש הבא">→</button>
+    </div>
+    <div class="cal-grid">
+      ${wdays.map(w => `<div class="cal-wd-head">${w}</div>`).join('')}
+      ${cellsHtml}
+    </div>
+    <div class="cal-summary">
+      <div class="stat"><div class="lbl">ימי מסחר</div><div class="val">${activeDays}</div></div>
+      <div class="stat"><div class="lbl">עסקאות</div><div class="val">${totalTrades}</div></div>
+      <div class="stat"><div class="lbl">Win Rate</div><div class="val ${monthWR>=50?'pos':'neg'}">${monthWR}%</div></div>
+      <div class="stat"><div class="lbl">Net P&L</div><div class="val ${totalClass}">${totalSign}$${totalAmt}</div></div>
+    </div>
+  `;
 }
 
 // 3) SETUP × SYMBOL — rows=playbooks with trades, cols=symbols with trades
