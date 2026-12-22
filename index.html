@@ -2600,83 +2600,12 @@ function getEventInfo(event) {
   return null;
 }
 
-// ===== AI-STYLE TACTICAL ANALYSIS =====
-// Compares forecast vs previous, wraps with tier context to generate a plain-Hebrew verdict
-function parseNum(s) {
-  if (s === null || s === undefined || s === '') return null;
-  const m = String(s).replace(/[%$,KMB]/g, '').match(/-?\d+\.?\d*/);
-  return m ? parseFloat(m[0]) : null;
-}
-function analyzeEvent(event) {
-  const tier = getRiskTier(event);
-  const fcst = parseNum(event.forecast);
-  const prev = parseNum(event.previous);
-  const title = event.title;
-  const isUSD = event.country === 'USD';
-
-  let direction = null; // 'hotter' | 'colder' | 'inline' | null
-  if (fcst !== null && prev !== null) {
-    const diff = fcst - prev;
-    const magnitude = Math.abs(prev) > 0.01 ? Math.abs(diff / prev) : Math.abs(diff);
-    if (magnitude < 0.05) direction = 'inline';
-    else if (diff > 0) direction = 'hotter';
-    else direction = 'colder';
-  }
-
-  // Event families — same market reaction logic
-  const inflationary = /CPI|PCE|PPI|Inflation|Price Index/i.test(title);
-  const employment = /Payroll|Employment|Unemployment|Jobless|Claims|JOLTS|Hourly/i.test(title);
-  const sentiment = /Confidence|Sentiment|PMI|ISM/i.test(title);
-  const growth = /GDP|Retail Sales|Industrial/i.test(title);
-  const fed = /FOMC|Fed|Powell|Federal Funds/i.test(title);
-
-  const parts = [];
-
-  // --- Base scenario summary ---
-  if (fed) {
-    parts.push({ icon: '🎯', title: 'תרחיש בסיס', text: 'אירוע פד — התגובה נקבעת לא לפי נתון אלא לפי מילים. אין צפי מספרי אמיתי, רק ציפיות לטון. קשה לחזות, קל מאוד להתבלבל.' });
-  } else if (direction === 'hotter' && inflationary) {
-    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `הצפי ${event.forecast || '—'} גבוה מהקודם ${event.previous || '—'}. חריגה למעלה מהצפי = אינפלציה עקשנית = שוק מתמחר פחות הורדות ריבית = <strong style="color:var(--loss);">נאסד״ק יורד</strong>. סביר: 50-150 נקודות למטה בנאסד״ק ב-15 דקות הראשונות.` });
-    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `הפתעה חיובית. השוק יתמחר הורדת ריבית מוקדמת יותר = <strong style="color:var(--profit);">נאסד״ק עולה</strong>. סביר: 80-200 נקודות למעלה.` });
-  } else if (direction === 'colder' && inflationary) {
-    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `הצפי ${event.forecast || '—'} נמוך מהקודם ${event.previous || '—'} — השוק מצפה להתמתנות. אם המספר יוצא עוד יותר נמוך = <strong style="color:var(--profit);">נאסד״ק עולה חזק</strong>. סביר: 100-200 נקודות למעלה.` });
-    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `אכזבה מההקלה הצפויה = חזרה לתרחיש Hawkish = <strong style="color:var(--loss);">נאסד״ק יורד</strong>. סביר: 80-150 נקודות למטה.` });
-  } else if (direction === 'hotter' && employment) {
-    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `שוק עבודה חזק יותר מהצפוי = פד שומר ריבית = <strong style="color:var(--loss);">נאסד״ק יורד</strong>. (בתקופות של ציפיות להורדת ריבית, שוק עבודה חזק הוא רע לטכנולוגיה).` });
-    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `קירור בשוק העבודה = ציפיות להורדת ריבית = <strong style="color:var(--profit);">נאסד״ק עולה</strong>.` });
-  } else if (direction === 'colder' && employment) {
-    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `שוק עבודה מתקרר כצפוי. אם המספר עוד יותר חלש = חשש מיתון, אבל גם ציפיות להורדת ריבית. <strong>תגובה מעורבת</strong> — תלוי כמה חלש.` });
-    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `הפתעה — שוק העבודה עדיין חם. <strong style="color:var(--loss);">נאסד״ק יורד</strong>.` });
-  } else if (sentiment || growth) {
-    parts.push({ icon: '📊', title: 'תרחיש עיקרי', text: `אירוע סנטימנט/צמיחה. התגובה תלויה בהקשר: בשלב של ציפיות להורדת ריבית, נתון חלש לעיתים טוב לנאסד״ק. בשלב של חששות מיתון, נתון חלש רע. הסתכל על הקונטקסט של היום.` });
-  } else {
-    parts.push({ icon: '📊', title: 'תרחיש', text: `צפי: ${event.forecast || 'לא זמין'} · קודם: ${event.previous || 'לא זמין'}. בלי צפי ברור קשה לחזות תגובה — חכה לסגירת הנר הראשון אחרי הפרסום.` });
-  }
-
-  // --- Risk / playbook per tier ---
-  if (tier === 1) {
-    parts.push({ icon: '🚫', title: 'פלייבוק', text: '<strong>אל תסחור בחלון.</strong> נעילת כניסה אוטומטית ±5 דק׳. חכה לנר סגירה של 15 דקות אחרי הפרסום לפני כל כניסה. 70% מהתזוזה הראשונה מתהפכת ב-30 דקות הראשונות.' });
-  } else if (tier === 2) {
-    parts.push({ icon: '⚠️', title: 'פלייבוק', text: 'אל תיכנס 5 דקות לפני ו-5 דקות אחרי. התזוזה בדר״כ חלקית — 30-80 נקודות בנאסד״ק. אם כבר נכנסת — העבר סטופ ל-break-even לפני הפרסום.' });
-  } else {
-    parts.push({ icon: '🟡', title: 'פלייבוק', text: 'תגובה בינונית, בדר״כ מתכנסת תוך 5-10 דקות. ניתן לסחור בזהירות — שים סטופ רחב יותר מהרגיל.' });
-  }
-
-  // --- Context note if USD only ---
-  if (!isUSD) {
-    parts.push({ icon: '🌍', title: 'הערה', text: 'אירוע לא-דולרי. ההשפעה על נאסד״ק קטנה לרוב. ההשפעה העיקרית על המט״ח הרלוונטי (EUR, GBP, JPY).' });
-  }
-
-  return parts;
-}
-
 function showEventInfo(eventIdx) {
   const e = _newsData[eventIdx];
   if (!e) return;
   const tier = getRiskTier(e);
   const tm = TIER_META[tier];
   const info = getEventInfo(e);
-  const analysis = analyzeEvent(e);
   const d = new Date(e.date);
   const when = d.toLocaleString('he-IL',{weekday:'long', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
 
@@ -2729,39 +2658,21 @@ function showEventInfo(eventIdx) {
     `;
   }
 
-  const analysisBlock = `
-    <div style="padding:14px;background:linear-gradient(135deg, rgba(255,140,0,0.06), rgba(255,140,0,0.02));border:1px solid var(--accent);">
-      <div style="font-size:13px;font-weight:700;margin-bottom:12px;color:var(--accent);">🧠 ניתוח טקטי · מה זה אומר עכשיו?</div>
-      ${analysis.map(p => `
-        <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed var(--border);">
-          <div style="display:flex;gap:8px;align-items:flex-start;">
-            <span style="font-size:18px;">${p.icon}</span>
-            <div style="flex:1;">
-              <div style="font-size:12px;font-weight:700;margin-bottom:4px;">${p.title}</div>
-              <div style="font-size:12px;line-height:1.6;color:var(--text-muted);">${p.text}</div>
-            </div>
-          </div>
-        </div>
-      `).join('').replace(/border-bottom:1px dashed var\(--border\);(?=[^<]*<\/div><\/div>$)/, '')}
-      <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);text-align:center;margin-top:8px;opacity:0.6;">ניתוח אוטומטי · לא ייעוץ השקעות · קח באחריותך</div>
-    </div>
-  `;
-
   const aiBlock = `
-    <div id="aiAnalysisBlock" style="margin-top:14px;padding:14px;background:linear-gradient(135deg, rgba(139,92,246,0.08), rgba(139,92,246,0.02));border:1px solid #8B5CF6;">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div style="font-size:13px;font-weight:700;color:#A78BFA;">🧠 ניתוח AI · Llama 3.3 70B</div>
-        <button id="aiAnalyzeBtn" class="btn" style="background:#8B5CF6;color:#fff;border:none;padding:6px 14px;font-weight:600;" onclick="runAiAnalysis(${eventIdx})">בקש ניתוח AI מתקדם</button>
+    <div id="aiAnalysisBlock" style="margin-top:14px;padding:16px;background:linear-gradient(135deg, rgba(139,92,246,0.10), rgba(139,92,246,0.02));border:1px solid #8B5CF6;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:700;color:#A78BFA;">🧠 ניתוח AI · Llama 3.3 70B</div>
+        <button id="aiAnalyzeBtn" class="btn" style="background:#8B5CF6;color:#fff;border:none;padding:7px 16px;font-weight:600;" onclick="runAiAnalysis(${eventIdx})">בקש ניתוח AI</button>
       </div>
-      <div id="aiAnalysisContent" style="font-size:12px;line-height:1.75;color:var(--text);min-height:20px;"></div>
-      <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);text-align:center;margin-top:8px;opacity:0.6;">AI חי · מתפעל דרך Cloudflare Workers AI · לא ייעוץ השקעות</div>
+      <div id="aiAnalysisContent" style="font-size:12.5px;line-height:1.8;color:var(--text);min-height:60px;"></div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);text-align:center;margin-top:10px;opacity:0.6;">AI חי · Cloudflare Workers AI · לא ייעוץ השקעות</div>
     </div>
   `;
 
-  $('eventInfoBody').innerHTML = kpiRow + infoBlock + analysisBlock + aiBlock;
+  $('eventInfoBody').innerHTML = kpiRow + infoBlock + aiBlock;
   $('eventInfoModal').style.display = 'block';
 
-  // If we have a cached AI analysis for this exact event+forecast state, auto-show it
+  // Auto-run AI (or show cached result) on open — the AI is the whole point
   const cacheKey = `ai_${e.title}_${e.date}_${e.forecast||''}_${e.previous||''}`;
   const cached = LS.get(cacheKey, null);
   if (cached) {
@@ -2771,6 +2682,9 @@ function showEventInfo(eventIdx) {
     btn.style.background = 'var(--bg-base)';
     btn.style.color = '#A78BFA';
     btn.style.border = '1px solid #8B5CF6';
+  } else {
+    // auto-fire on first open
+    runAiAnalysis(eventIdx);
   }
 }
 function closeEventInfo() { $('eventInfoModal').style.display = 'none'; }
