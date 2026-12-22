@@ -1343,25 +1343,50 @@ function renderOath() {
 }
 
 function openSignOath() {
-  // Native prompt — bulletproof, no modal/DOM/z-index/listener issues
-  const vowsText = OATH_VOWS.map((v, i) => `${i+1}. ${v.text}`).join('\n');
-  const last = LS.get('dt_oath_last_signature', '');
-  const sig = window.prompt(
-    'שבועת היום:\n\n' + vowsText + '\n\n────────────\nהכנס חתימה (שם או ראשי תיבות, לפחות 2 תווים):',
-    last
-  );
-  if (sig === null) return; // user cancelled
-  const clean = String(sig).trim();
-  if (clean.length < 2) { alert('חתימה חייבת להיות לפחות 2 תווים.'); return; }
-  const o = _loadOath();
-  o.signed = true;
-  o.signature = clean;
-  o.history.push({ oathIdx: null, action: 'signed', ts: Date.now(), signature: clean });
-  _saveOath(o);
-  LS.set('dt_oath_last_signature', clean);
-  const modal = $('oathSignModal'); if (modal) modal.style.display = 'none';
-  renderOath();
-  alert('✓ נחתם ונעל ליום · חתימה: ' + clean);
+  try {
+    const vowsText = OATH_VOWS.map((v, i) => `${i+1}. ${v.text}`).join('\n');
+    let last = '';
+    try { last = JSON.parse(localStorage.getItem('dt_oath_last_signature') || '""'); } catch(e) {}
+    const sig = window.prompt(
+      'שבועת היום:\n\n' + vowsText + '\n\n────────────\nהכנס חתימה (שם או ראשי תיבות, לפחות 2 תווים):',
+      last || ''
+    );
+    if (sig === null) return;
+    const clean = String(sig).trim();
+    if (clean.length < 2) { alert('חתימה חייבת להיות לפחות 2 תווים.'); return; }
+
+    // Direct localStorage write — no LS wrapper, no silent failure
+    const key = 'dt_oath_' + new Date().toISOString().slice(0,10);
+    const payload = {
+      signed: true,
+      signature: clean,
+      checks: [false, false, false],
+      history: [{ oathIdx: null, action: 'signed', ts: Date.now(), signature: clean }]
+    };
+    try {
+      localStorage.setItem(key, JSON.stringify(payload));
+      localStorage.setItem('dt_oath_last_signature', JSON.stringify(clean));
+    } catch (storageErr) {
+      alert('✗ שגיאת שמירה: ' + storageErr.message + '\n\nהאחסון של הדפדפן מלא או חסום. נסה למחוק מטמון.');
+      return;
+    }
+
+    // Verify the save actually happened
+    const check = localStorage.getItem(key);
+    if (!check) { alert('✗ השמירה לא עבדה — localStorage חזר ריק.'); return; }
+
+    // Close any lingering modal, re-render
+    try { const modal = document.getElementById('oathSignModal'); if (modal) modal.style.display = 'none'; } catch(e) {}
+    try { const nudge = document.getElementById('oathNudgeGlobal'); if (nudge) nudge.style.display = 'none'; } catch(e) {}
+    try { renderOath(); } catch(renderErr) {
+      alert('⚠️ נחתם בהצלחה אך הרענון נכשל: ' + renderErr.message + '\n\nרענן את הדף (F5) ותראה את השבועה חתומה.');
+      return;
+    }
+
+    alert('✓ נחתם ונעל ליום\nחתימה: ' + clean);
+  } catch (e) {
+    alert('✗ שגיאה בחתימה: ' + e.message + '\n\nצלם את ההודעה הזאת ושלח לי.');
+  }
 }
 
 function confirmSignOath() {
