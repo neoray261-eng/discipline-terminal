@@ -663,7 +663,6 @@ section { margin-bottom: 40px; padding-top: 10px; }
       <!-- Submit / History -->
       <div style="display:flex;gap:10px;align-items:center;">
         <button id="debriefSubmitBtn" class="btn" style="background:var(--accent);color:#000;border:none;font-weight:700;padding:10px 20px;flex:1;" onclick="submitDebrief()">🌙 סגור את היום</button>
-        <button class="btn" onclick="manualSendDiscord()" title="שלח סיכום יום לערוץ הדיסקורד שלך">💬 שלח לדיסקורד</button>
         <button class="btn" onclick="showDebriefHistory()">📅 היסטוריה</button>
       </div>
 
@@ -1153,27 +1152,6 @@ section { margin-bottom: 40px; padding-top: 10px; }
           <input type="number" id="s_sudsMax" value="${LS.get('dt_settings',{}).sudsMax ?? 6}">
         </div>
         <button class="btn btn-primary" onclick="saveSettingsV2()" style="width:100%;margin-top:10px;padding:10px;">💾 שמור</button>
-      </div>
-
-      <div class="card">
-        <div class="card-title">💬 Discord Webhook · סיכום יומי אוטומטי</div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;line-height:1.6;">
-          שליחה לערוץ שלך בסוף יום: P&L, עסקאות, Discipline Score, Clean Streak, שבועה, תחקיר.
-          <br>בדיסקורד: הגדרות ערוץ → Integrations → Webhooks → New Webhook → Copy URL.
-        </div>
-        <div class="form-row">
-          <label>Webhook URL</label>
-          <input type="password" id="s_discordWebhook" placeholder="https://discord.com/api/webhooks/..." value="${(LS.get('dt_settings',{}).discordWebhook)||''}" style="font-family:var(--mono);font-size:11px;">
-        </div>
-        <div class="form-row">
-          <label>שליחה אוטומטית בסיום דיברוף</label>
-          <input type="checkbox" id="s_discordAuto" ${(LS.get('dt_settings',{}).discordAuto)?'checked':''} style="width:20px;height:20px;">
-        </div>
-        <div style="display:flex;gap:8px;margin-top:8px;">
-          <button class="btn" onclick="saveDiscordSettings()" style="background:var(--accent);color:#000;border:none;font-weight:700;flex:1;">💾 שמור</button>
-          <button class="btn" onclick="testDiscordWebhook()" style="flex:1;">🧪 שלח בדיקה</button>
-        </div>
-        <div id="discordStatus" style="margin-top:8px;font-size:11px;"></div>
       </div>
 
       <div class="card">
