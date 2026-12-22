@@ -442,13 +442,49 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <!-- טאב: היום -->
     <!-- ========================================= -->
     <section class="tab-section active" data-tab="today">
-      <!-- Oath -->
+      <!-- Oath (Lock) -->
       <div class="oath-card">
-        <div class="oath-title">🛡️ שבועת הסוחר · <span id="oathDate">—</span></div>
-        <div class="oath-sub">קרא כל שורה בקול, וסמן. זה החוזה שלך עם עצמך להיום.</div>
-        <div class="oath-item" data-oath="0"><div class="box"></div><div class="txt">אני לא נוקם על הפסד קודם.</div><div class="num">01</div></div>
-        <div class="oath-item" data-oath="1"><div class="box"></div><div class="txt">אני לא נכנס בתוך הריינג' — Iron Rule.</div><div class="num">02</div></div>
-        <div class="oath-item" data-oath="2"><div class="box"></div><div class="txt">אני עוצר אחרי 2 עסקאות או $200 הפסד — מה שקודם.</div><div class="num">03</div></div>
+        <div class="oath-title">🛡️ שבועת הסוחר · <span id="oathDate">—</span> <span id="oathLockBadge" style="font-family:var(--mono);font-size:10px;margin-right:auto;"></span></div>
+        <div class="oath-sub" id="oathSub">קרא כל שורה בקול, וסמן. זה החוזה שלך עם עצמך להיום.</div>
+        <div id="oathBody"></div>
+      </div>
+
+      <!-- Oath signing modal -->
+      <div id="oathSignModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:850;padding:40px 20px;overflow-y:auto;">
+        <div style="max-width:560px;margin:60px auto 0;background:var(--bg-card);border:1px solid var(--accent);padding:0;">
+          <div style="padding:18px 22px;border-bottom:1px solid var(--accent);background:rgba(255,140,0,0.08);">
+            <div style="font-size:16px;font-weight:700;color:var(--accent);">🛡️ חתימת שבועה</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">זה החוזה שלך עם עצמך. חתום וזה ננעל ליום שלם.</div>
+          </div>
+          <div style="padding:22px;">
+            <div id="oathSignPreview" style="padding:14px;background:var(--bg-base);border:1px solid var(--border);font-size:13px;line-height:1.8;margin-bottom:16px;"></div>
+            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">חתימה (שם או ראשי תיבות)</label>
+            <input id="oathSignInput" type="text" placeholder="לדוגמה: נהוראי" autocomplete="off" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:16px;padding:12px 14px;margin-bottom:16px;">
+            <div style="display:flex;gap:8px;">
+              <button class="btn" style="background:var(--accent);color:#000;border:none;flex:1;padding:10px;font-weight:700;" onclick="confirmSignOath()">✍️ חתום ונעל ליום</button>
+              <button class="btn" onclick="$('oathSignModal').style.display='none'">ביטול</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Oath break modal -->
+      <div id="oathBreakModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:850;padding:40px 20px;overflow-y:auto;">
+        <div style="max-width:560px;margin:60px auto 0;background:var(--bg-card);border:2px solid var(--loss);padding:0;">
+          <div style="padding:18px 22px;border-bottom:1px solid var(--loss);background:rgba(255,71,87,0.08);">
+            <div style="font-size:16px;font-weight:700;color:var(--loss);">⚠️ אתה שובר שבועה</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">זה נרשם להיסטוריה ויגיע ל-AI בדיברוף סוף יום</div>
+          </div>
+          <div style="padding:22px;">
+            <div id="oathBreakWhich" style="padding:12px;background:var(--bg-base);border:1px solid var(--loss);margin-bottom:16px;font-size:13px;color:var(--loss);font-weight:600;"></div>
+            <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">למה אתה שובר את השבועה? (חובה — 3 מילים לפחות)</label>
+            <textarea id="oathBreakReason" placeholder="תהיה כן איתך. 'כי השוק רץ' זה לא תירוץ — זה בדיוק מה שהשבועה נועדה למנוע." style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;padding:10px 12px;min-height:80px;margin-bottom:16px;resize:vertical;"></textarea>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" style="background:var(--loss);color:#fff;border:none;flex:1;padding:10px;font-weight:700;" onclick="confirmBreakOath()">💔 שבור שבועה</button>
+              <button class="btn" onclick="$('oathBreakModal').style.display='none'">ביטול — אני עומד בה</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <!-- Tilt Detector Banner -->
@@ -1208,17 +1244,136 @@ function resetAllV2() {
   location.reload();
 }
 
-// ===== OATH =====
+// ===== OATH LOCK =====
+// Once signed, each vow is a locked commitment. Breaking requires typing
+// a reason, which is saved to history and surfaced in the EOD debrief AI.
+const OATH_VOWS = [
+  { id: 0, text: 'אני לא נוקם על הפסד קודם.' },
+  { id: 1, text: 'אני לא נכנס בתוך הריינג\' — Iron Rule.' },
+  { id: 2, text: 'אני עוצר אחרי 2 עסקאות או $200 הפסד — מה שקודם.' },
+];
+
+function _loadOath() {
+  const raw = LS.get('dt_oath_' + todayKey(), null);
+  // Migrate legacy boolean[3] format
+  if (Array.isArray(raw)) {
+    return { signed: false, signature: null, checks: raw.slice(), history: [] };
+  }
+  if (raw && typeof raw === 'object') return raw;
+  return { signed: false, signature: null, checks: [false, false, false], history: [] };
+}
+function _saveOath(o) { LS.set('dt_oath_' + todayKey(), o); }
+function getTodayOath() { return _loadOath(); }
+
 function renderOath() {
   $('oathDate').textContent = new Date().toLocaleDateString('he-IL', {day:'2-digit', month:'long', year:'numeric'});
-  document.querySelectorAll('.oath-item').forEach((el, i) => {
-    if (todayOath[i]) el.classList.add('checked');
-    el.addEventListener('click', () => {
-      todayOath[i] = !todayOath[i];
-      el.classList.toggle('checked');
-      localStorage.setItem('dt_oath_' + todayKey(), JSON.stringify(todayOath));
-    });
-  });
+  const o = _loadOath();
+  const body = $('oathBody');
+  const badge = $('oathLockBadge');
+  const sub = $('oathSub');
+
+  if (!o.signed) {
+    badge.innerHTML = '<span style="color:var(--warn);">⚠️ לא נחתם</span>';
+    sub.textContent = 'קרא כל שורה בקול. לחץ "חתום על השבועה" כדי לנעול את החוזה ליום שלם.';
+    body.innerHTML = OATH_VOWS.map((v, i) => `
+      <div class="oath-item" style="opacity:0.55;">
+        <div class="box"></div>
+        <div class="txt">${v.text}</div>
+        <div class="num">${String(i+1).padStart(2,'0')}</div>
+      </div>
+    `).join('') + `
+      <div style="margin-top:12px;text-align:center;">
+        <button class="btn" style="background:var(--accent);color:#000;border:none;padding:10px 24px;font-weight:700;font-size:13px;" onclick="openSignOath()">✍️ חתום על השבועה</button>
+      </div>
+    `;
+    return;
+  }
+
+  badge.innerHTML = `<span style="color:var(--profit);">🔒 נחתם ע"י ${o.signature} · ${il_hhmm(o.history.find(h => h.action === 'signed')?.ts || Date.now())}</span>`;
+  const brokenCount = o.history.filter(h => h.action === 'broken').length;
+  sub.innerHTML = brokenCount > 0
+    ? `<span style="color:var(--loss);font-weight:600;">⚠️ שברת ${brokenCount} ${brokenCount === 1 ? 'שבועה' : 'שבועות'} היום · ההיסטוריה נשמרת לדיברוף.</span>`
+    : '🛡️ החוזה שלך פעיל. לחיצה על ✓ = מחויבות. ביטול = שבירת שבועה.';
+  body.innerHTML = OATH_VOWS.map((v, i) => {
+    const checked = o.checks[i];
+    const wasBroken = o.history.some(h => h.action === 'broken' && h.oathIdx === i);
+    const borderColor = wasBroken ? 'var(--loss)' : checked ? 'var(--profit)' : 'var(--border)';
+    return `
+      <div class="oath-item${checked ? ' checked' : ''}" style="border-color:${borderColor};cursor:pointer;" onclick="toggleOath(${i})">
+        <div class="box"></div>
+        <div class="txt">${v.text}</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);display:flex;align-items:center;gap:6px;">
+          ${checked ? '<span style="color:var(--profit);">🔒</span>' : ''}
+          ${wasBroken ? '<span style="color:var(--loss);">💔</span>' : ''}
+          <span class="num">${String(i+1).padStart(2,'0')}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+  // Show break history inline if any
+  const breaks = o.history.filter(h => h.action === 'broken');
+  if (breaks.length) {
+    body.innerHTML += `<div style="margin-top:10px;padding:10px 12px;background:rgba(255,71,87,0.06);border:1px solid var(--loss);font-size:11px;">
+      <div style="font-weight:700;color:var(--loss);margin-bottom:6px;">💔 היסטוריית שבירות היום:</div>
+      ${breaks.map(b => `<div style="margin-bottom:4px;"><strong>${il_hhmm(b.ts)}</strong> · "${OATH_VOWS[b.oathIdx].text}" · <span style="color:var(--text-muted);">${b.reason}</span></div>`).join('')}
+    </div>`;
+  }
+}
+
+function openSignOath() {
+  $('oathSignPreview').innerHTML = OATH_VOWS.map((v, i) =>
+    `<div style="padding:6px 0;"><strong style="color:var(--accent);">${i+1}.</strong> ${v.text}</div>`
+  ).join('');
+  $('oathSignInput').value = LS.get('dt_oath_last_signature', '');
+  $('oathSignModal').style.display = 'block';
+  setTimeout(() => $('oathSignInput').focus(), 100);
+}
+
+function confirmSignOath() {
+  const sig = $('oathSignInput').value.trim();
+  if (!sig || sig.length < 2) { alert('הכנס חתימה (לפחות 2 תווים)'); return; }
+  const o = _loadOath();
+  o.signed = true;
+  o.signature = sig;
+  o.history.push({ oathIdx: null, action: 'signed', ts: Date.now(), signature: sig });
+  _saveOath(o);
+  LS.set('dt_oath_last_signature', sig); // remember for next time
+  $('oathSignModal').style.display = 'none';
+  renderOath();
+}
+
+let _breakingOathIdx = null;
+function toggleOath(idx) {
+  const o = _loadOath();
+  if (o.checks[idx]) {
+    // Breaking a locked oath — need a reason
+    _breakingOathIdx = idx;
+    $('oathBreakWhich').textContent = OATH_VOWS[idx].text;
+    $('oathBreakReason').value = '';
+    $('oathBreakModal').style.display = 'block';
+    setTimeout(() => $('oathBreakReason').focus(), 100);
+  } else {
+    // Checking a vow — straightforward commit
+    o.checks[idx] = true;
+    o.history.push({ oathIdx: idx, action: 'checked', ts: Date.now() });
+    _saveOath(o);
+    renderOath();
+  }
+}
+
+function confirmBreakOath() {
+  const reason = $('oathBreakReason').value.trim();
+  if (reason.split(/\s+/).filter(Boolean).length < 3) {
+    alert('חובה לכתוב סיבה אמיתית — לפחות 3 מילים.');
+    return;
+  }
+  const o = _loadOath();
+  o.checks[_breakingOathIdx] = false;
+  o.history.push({ oathIdx: _breakingOathIdx, action: 'broken', ts: Date.now(), reason });
+  _saveOath(o);
+  $('oathBreakModal').style.display = 'none';
+  _breakingOathIdx = null;
+  renderOath();
 }
 renderOath();
 
@@ -1929,10 +2084,17 @@ async function submitDebrief() {
 }
 
 function buildDebriefPrompt(s, answers) {
-  const system = `אתה מאמן פסיכולוגי לסוחרי יום בשוק האמריקאי. אתה קורא את היום של הסוחר (עסקאות, מצב רגשי, טילט, מה שכתב) ונותן לו **תובנה אחת חדה ומדויקת** — לא חמש. בעברית בלבד, 3-4 משפטים, חם אבל ישיר. אל תחמיא סתם. אם יש משהו אמיתי לשים עליו את האצבע — תעשה את זה. אם הסוחר באמת עבד טוב — תגיד בפירוש.`;
+  const system = `אתה מאמן פסיכולוגי לסוחרי יום בשוק האמריקאי. אתה קורא את היום של הסוחר (עסקאות, מצב רגשי, טילט, שבועות שנשברו, מה שכתב) ונותן לו **תובנה אחת חדה ומדויקת** — לא חמש. בעברית בלבד, 3-4 משפטים, חם אבל ישיר. אל תחמיא סתם. אם יש משהו אמיתי לשים עליו את האצבע — תעשה את זה. אם הסוחר באמת עבד טוב — תגיד בפירוש.`;
   const tradesDesc = s.closed.length
     ? s.closed.map(t => `${il_hhmm(t.ts||new Date(t.date))} ${t.outcome} ${fmt$(t.pnl_usd||0)} (${t.playbook_name||'ללא'})`).join('; ')
     : 'ללא עסקאות סגורות';
+  const oath = getTodayOath();
+  const oathBreaks = oath.history.filter(h => h.action === 'broken');
+  const oathSection = !oath.signed
+    ? '- השבועה לא נחתמה היום (!)'
+    : oathBreaks.length
+      ? `- נחתמה ע"י ${oath.signature} · נשברו ${oathBreaks.length} שבועות: ${oathBreaks.map(b => `"${OATH_VOWS[b.oathIdx].text}" (${b.reason})`).join('; ')}`
+      : `- נחתמה ע"י ${oath.signature} · כל השבועות עמדו`;
   const user = `היום של הסוחר (${todayKey()}):
 
 **נתונים אובייקטיביים:**
@@ -1943,13 +2105,16 @@ function buildDebriefPrompt(s, answers) {
 - ציון טילט סוף יום: ${s.tilt.score}/100 (${s.tilt.severity})
 ${s.tilt.reasons.length ? '- סיגנלי טילט: ' + s.tilt.reasons.join(', ') : ''}
 
+**שבועת הסוחר:**
+${oathSection}
+
 **מה הסוחר עצמו אמר:**
 - מה עבד: ${answers.what_worked || '(לא ענה)'}
 - מה לא עבד: ${answers.what_failed || '(לא ענה)'}
 - לקח למחר: ${answers.lesson || '(לא ענה)'}
 - איך סוגר רגשית: ${answers.feeling || '(לא ענה)'}
 
-תן תובנה אחת חדה (3-4 משפטים, עברית בלבד). שימ לב במיוחד לפערים — למשל אם הוא כתב "עבד טוב" אבל הנתונים אומרים אחרת, או אם הטילט הגיע לקריטי אבל הוא לא הזכיר את זה. היה אח גדול, לא יועץ מוסמך.`;
+תן תובנה אחת חדה (3-4 משפטים, עברית בלבד). שימ לב במיוחד לפערים — למשל אם הוא כתב "עבד טוב" אבל הנתונים אומרים אחרת, או אם הטילט הגיע לקריטי אבל הוא לא הזכיר את זה, או אם שבר שבועה והלקח שלו לא מתייחס לזה. היה אח גדול, לא יועץ מוסמך.`;
   return [{ role:'system', content: system }, { role:'user', content: user }];
 }
 
