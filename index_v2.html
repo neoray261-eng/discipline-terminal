@@ -633,9 +633,12 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <section class="tab-section" data-tab="playbook">
       <div class="section-header">
         <div class="section-title">ספר הסטאפים שלי · <span id="pbCount">—</span> setups</div>
-        <a href="index.html#playbook" class="legacy-link">✎ עריכת setups בטרמינל הישן</a>
+        <button class="btn btn-primary" onclick="pbAddV2()">+ Setup חדש</button>
       </div>
       <div class="grid-3" id="playbookGrid"></div>
+      <div style="margin-top:10px;font-size:11px;color:var(--text-muted);">
+        💡 לחץ על קלף כדי לערוך. סיכון $ מגדיר את תקרת הסיכון לעסקה שמשתמשת ב-setup הזה.
+      </div>
     </section>
 
     <!-- ========================================= -->
@@ -1064,9 +1067,26 @@ renderCooldown();
 
 // ===== PLAYBOOK =====
 function renderPlaybook() {
-  $('pbCount').textContent = userPlaybook.length;
-  $('playbookGrid').innerHTML = userPlaybook.map(p => {
+  const pb = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+  // Compute stats from manual trades
+  const trades = LS.get('dt_trades', []);
+  const byPb = {};
+  trades.forEach(t => {
+    if (!t.playbook_id || t.outcome === 'OPEN' || t.outcome == null) return;
+    if (!byPb[t.playbook_id]) byPb[t.playbook_id] = { n: 0, wins: 0, pnl: 0 };
+    byPb[t.playbook_id].n++;
+    if (t.outcome === 'WIN') byPb[t.playbook_id].wins++;
+    byPb[t.playbook_id].pnl += (t.pnl_usd || 0);
+  });
+  $('pbCount').textContent = pb.length;
+  $('playbookGrid').innerHTML = pb.map((p, i) => {
     const isStar = p.id === 'poi_smt';
+    const s = byPb[p.id];
+    const stats = s
+      ? `<span><span class="stat-label">ניצחון:</span><span class="num ${s.wins/s.n>=0.5?'pnl-positive':''}">${Math.round(s.wins/s.n*100)}%</span></span>
+         <span><span class="stat-label">מדגם:</span><span class="num">${s.n}</span></span>
+         <span><span class="stat-label">P&L:</span><span class="num ${s.pnl>0?'pnl-positive':s.pnl<0?'pnl-negative':''}">${fmt$(s.pnl)}</span></span>`
+      : '<span class="empty">אין עסקאות מתויגות עדיין</span>';
     return `<div class="playbook-card ${isStar?'star':''}">
       <div class="playbook-head">
         <div>
@@ -1076,13 +1096,46 @@ function renderPlaybook() {
         <span class="playbook-risk">$${p.riskTier}</span>
       </div>
       <div class="playbook-criteria">${p.criteria}</div>
-      <div class="playbook-stats">
-        <span class="empty">תידרש תיוג ידני של עסקאות כדי להפיק סטטיסטיקה</span>
+      <div class="playbook-stats">${stats}</div>
+      <div style="display:flex;gap:6px;margin-top:10px;">
+        <button class="btn" onclick="pbEditV2(${i})">✎ ערוך</button>
+        <button class="btn btn-danger" onclick="pbDelV2(${i})">🗑️ מחק</button>
       </div>
     </div>`;
   }).join('');
 }
 renderPlaybook();
+
+function pbAddV2() {
+  const name = prompt('שם ה-Setup:');
+  if (!name) return;
+  const criteria = prompt('קריטריון (מה מגדיר את ה-Setup):') || '';
+  const riskTier = parseInt(prompt('סיכון $ (100/120/150):') || '100');
+  const pb = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+  pb.push({ id: 'p_' + Date.now(), name, criteria, riskTier });
+  localStorage.setItem('dt_playbook', JSON.stringify(pb));
+  renderPlaybook();
+}
+
+function pbEditV2(i) {
+  const pb = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+  const p = pb[i];
+  const name = prompt('שם:', p.name);
+  if (name === null) return;
+  const criteria = prompt('קריטריון:', p.criteria) || '';
+  const riskTier = parseInt(prompt('סיכון $:', p.riskTier) || '100');
+  pb[i] = { ...p, name, criteria, riskTier };
+  localStorage.setItem('dt_playbook', JSON.stringify(pb));
+  renderPlaybook();
+}
+
+function pbDelV2(i) {
+  if (!confirm('למחוק את ה-Setup?')) return;
+  const pb = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+  pb.splice(i, 1);
+  localStorage.setItem('dt_playbook', JSON.stringify(pb));
+  renderPlaybook();
+}
 
 // ===== ENTRY TAB =====
 let _entryState = { playbookId: null, checks: {} };
@@ -1143,7 +1196,8 @@ function renderEntryGate() {
 }
 
 function renderEntryPlaybookPicker() {
-  $('entryPlaybookPicker').innerHTML = userPlaybook.map(p =>
+  const pb = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+  $('entryPlaybookPicker').innerHTML = pb.map(p =>
     `<div class="ent-pb-card ${_entryState.playbookId===p.id?'selected':''}" onclick="pickEntryPlaybook('${p.id}')">
       <div class="pb-head">
         <div class="pb-name">${p.name}</div>
@@ -1167,7 +1221,8 @@ function updatePosCalc() {
   const stopPts = parseFloat(($('ent_stop_pts')||{}).value) || 0;
   const targetPts = parseFloat(($('ent_target_pts')||{}).value) || 0;
   const symbol = ($('ent_symbol')||{}).value || 'MNQ';
-  const pb = userPlaybook.find(p => p.id === _entryState.playbookId);
+  const pbList = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+  const pb = pbList.find(p => p.id === _entryState.playbookId);
   const riskUsd = pb ? pb.riskTier : 100;
   const pv = POINT_VALUE[symbol] || 2;
   const contractsRaw = stopPts > 0 ? riskUsd / (stopPts * pv) : 0;
@@ -1252,7 +1307,8 @@ function submitEntryV2() {
   const entry = parseFloat($('ent_entry').value) || null;
   const symbol = $('ent_symbol').value;
   const direction = $('ent_direction').value;
-  const pb = userPlaybook.find(p => p.id === _entryState.playbookId);
+  const pbList = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+  const pb = pbList.find(p => p.id === _entryState.playbookId);
   const pv = POINT_VALUE[symbol] || 2;
   const contracts = stopPts > 0 ? Math.floor(pb.riskTier / (stopPts * pv)) : 0;
   const rr = stopPts > 0 ? targetPts / stopPts : 0;
