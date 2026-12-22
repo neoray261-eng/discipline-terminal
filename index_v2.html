@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>נהוראי · אלפא · V2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-base: #0A0A0A; --bg-card: #141414; --bg-elevated: #1A1A1A; --bg-hover: #222;
+  --border: #2A2A2A; --border-strong: #3A3A3A;
+  --text-primary: #E6E6E6; --text-secondary: #9CA3AF; --text-muted: #6B7280;
+  --profit: #00D4AA; --loss: #FF4757; --warn: #F59E0B; --info: #06B6D4;
+  --funded: #A855F7; --accent: #FF8C00;
+  --mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: var(--bg-base); color: var(--text-primary);
+  font-family: 'Heebo', -apple-system, sans-serif;
+  font-size: 13px; line-height: 1.5; min-height: 100vh;
+}
+body { padding-bottom: 60px; }
+
+.topbar {
+  background: var(--bg-card); border-bottom: 1px solid var(--border);
+  padding: 8px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  position: sticky; top: 0; z-index: 100;
+}
+.topbar-left { display: flex; align-items: center; gap: 24px; }
+.logo { font-weight: 700; font-size: 15px; color: var(--accent); }
+.logo .sub { color: var(--text-muted); font-weight: 400; margin-right: 8px; font-size: 12px; }
+.live-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--profit); animation: pulse 2s infinite; margin-left: 6px;
+}
+@keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(1.2); } }
+.clock { font-family: var(--mono); font-size: 12px; color: var(--text-secondary); }
+.cmd-hint {
+  font-size: 12px; color: var(--text-muted);
+  padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; cursor: pointer;
+}
+.cmd-hint:hover { border-color: var(--accent); color: var(--accent); }
+.cmd-hint kbd { font-family: var(--mono); font-size: 10px; opacity: .7; margin-right: 6px; }
+
+.account-switcher { display: flex; gap: 8px; align-items: center; }
+.acc-pill {
+  padding: 6px 12px; background: var(--bg-elevated);
+  border: 1px solid var(--border); border-radius: 4px;
+  font-size: 12px; cursor: pointer;
+  display: flex; gap: 8px; align-items: center;
+}
+.acc-pill .acc-id { font-family: var(--mono); font-size: 11px; }
+.acc-pill.active { border-color: var(--accent); background: rgba(255,140,0,0.08); }
+.acc-pill .pnl { font-weight: 600; font-family: var(--mono); }
+
+.layout { display: flex; min-height: calc(100vh - 50px); }
+.sidebar {
+  width: 190px; background: var(--bg-card);
+  border-left: 1px solid var(--border); padding: 16px 0; flex-shrink: 0;
+}
+.nav-section-label { padding: 8px 16px; font-size: 10px; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; }
+.nav-item {
+  padding: 10px 16px; cursor: pointer;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 13px; color: var(--text-secondary);
+  border-right: 3px solid transparent;
+}
+.nav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.nav-item.active { background: var(--bg-elevated); color: var(--accent); border-right-color: var(--accent); font-weight: 500; }
+.nav-item .icon { width: 18px; text-align: center; }
+.nav-badge { margin-right: auto; background: var(--accent); color: #000; padding: 1px 6px; border-radius: 10px; font-size: 10px; font-weight: 700; font-family: var(--mono); }
+
+.main { flex: 1; padding: 16px; max-width: calc(100vw - 190px); overflow-x: hidden; }
+.section-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.section-title { font-size: 12px; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; }
+.section-title::before { content: "◼"; color: var(--accent); margin-left: 6px; }
+
+.card { background: var(--bg-card); border: 1px solid var(--border); padding: 14px; margin-bottom: 12px; }
+.card-title { font-size: 11px; color: var(--text-muted); margin-bottom: 10px; font-weight: 600; display: flex; justify-content: space-between; }
+.card.highlight-accent { border-color: var(--accent); background: rgba(255,140,0,0.04); }
+.card.highlight-loss { border-color: var(--loss); background: rgba(255,71,87,0.05); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+
+.kpi { background: var(--bg-card); border: 1px solid var(--border); padding: 12px 14px; }
+.kpi-label { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+.kpi-value { font-family: var(--mono); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi-delta { font-size: 11px; margin-top: 4px; }
+.pnl-positive { color: var(--profit); }
+.pnl-negative { color: var(--loss); }
+.pnl-neutral  { color: var(--text-secondary); }
+
+.day-status { padding: 20px 24px; text-align: center; margin-bottom: 16px; border: 1.5px solid; }
+.day-status .top { font-family: var(--mono); font-size: 11px; letter-spacing: 2px; margin-bottom: 6px; }
+.day-status .main { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+.day-status .sub { font-size: 13px; opacity: 0.85; }
+.day-status.trading { background: rgba(0,212,170,0.08); border-color: var(--profit); }
+.day-status.trading .top, .day-status.trading .main { color: var(--profit); }
+.day-status.waiting { background: rgba(245,158,11,0.08); border-color: var(--warn); }
+.day-status.waiting .top, .day-status.waiting .main { color: var(--warn); }
+.day-status.locked { background: rgba(255,71,87,0.10); border-color: var(--loss); }
+.day-status.locked .top, .day-status.locked .main { color: var(--loss); }
+
+.buffer { height: 8px; background: var(--bg-elevated); border: 1px solid var(--border); position: relative; margin: 6px 0; }
+.buffer-fill { height: 100%; background: var(--profit); transition: width 0.3s; }
+.buffer-fill.warn { background: var(--warn); }
+.buffer-fill.danger { background: var(--loss); }
+.buffer-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); }
+
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: right; padding: 8px 10px; color: var(--text-muted); font-size: 11px; font-weight: 600; border-bottom: 1px solid var(--border); background: var(--bg-elevated); }
+td { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+tr:hover td { background: var(--bg-hover); }
+
+.chart-container { background: var(--bg-card); border: 1px solid var(--border); padding: 14px; margin-bottom: 12px; }
+.chart svg { width: 100%; height: 180px; display: block; }
+
+.rule-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; background: var(--bg-elevated); border: 1px solid var(--border); margin-bottom: 8px; }
+.rule-row .rule-num { font-family: var(--mono); color: var(--accent); font-weight: 700; font-size: 14px; min-width: 32px; }
+.rule-row .rule-title { font-weight: 600; font-size: 13px; margin-bottom: 2px; }
+.rule-row .rule-desc { font-size: 12px; color: var(--text-secondary); }
+.rule-row.oath { border-right: 3px solid var(--profit); }
+
+.suds-row { display: flex; gap: 4px; margin-top: 10px; }
+.suds-btn { flex: 1; padding: 10px 0; text-align: center; background: var(--bg-elevated); border: 1px solid var(--border); font-family: var(--mono); cursor: pointer; font-weight: 600; }
+.suds-btn:hover { border-color: var(--accent); }
+.suds-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+.suds-btn.danger { background: var(--loss); color: #fff; border-color: var(--loss); }
+
+.check-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); margin-bottom: 6px; cursor: pointer; background: var(--bg-elevated); }
+.check-item:hover { border-color: var(--border-strong); }
+.check-item.checked { background: rgba(0,212,170,0.06); border-color: rgba(0,212,170,0.4); }
+.check-item .box { width: 18px; height: 18px; border: 2px solid var(--border-strong); flex-shrink: 0; margin-top: 2px; }
+.check-item.checked .box { background: var(--profit); border-color: var(--profit); position: relative; }
+.check-item.checked .box::after { content: "✓"; position: absolute; top: -3px; left: 3px; color: #000; font-weight: 700; font-size: 14px; }
+.check-item .text { font-size: 13px; font-weight: 500; }
+.check-item .why { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+.decision { border-right: 3px solid var(--border); padding: 10px 14px; margin-bottom: 10px; background: var(--bg-elevated); }
+.decision.action-buy { border-right-color: var(--profit); }
+.decision.action-sell { border-right-color: var(--loss); }
+.decision-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.decision-time { font-family: var(--mono); color: var(--text-muted); font-size: 11px; }
+.decision-action { font-weight: 700; }
+.decision-mirror { display: flex; gap: 8px; align-items: center; margin-top: 6px; padding: 6px 10px; background: var(--bg-card); border: 1px solid var(--border); font-size: 12px; }
+.chk-ok { color: var(--profit); font-weight: 700; }
+.chk-skip { color: var(--warn); font-weight: 700; }
+
+.playbook-card { background: var(--bg-card); border: 1px solid var(--border); padding: 12px; }
+.playbook-card:hover { border-color: var(--accent); cursor: pointer; }
+.playbook-card.star { border-color: var(--accent); background: rgba(255,140,0,0.04); }
+.playbook-head { display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px; }
+.playbook-name { font-weight: 600; font-size: 14px; }
+.playbook-risk { font-family: var(--mono); font-size: 12px; color: var(--accent); }
+.playbook-criteria { font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin: 8px 0; }
+.playbook-stats { display: flex; gap: 14px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11px; }
+.playbook-stats .stat-label { color: var(--text-muted); margin-left: 4px; }
+
+.status-pill { font-size: 10px; padding: 2px 8px; border: 1px solid; }
+.status-active { color: var(--profit); border-color: var(--profit); }
+.status-testing { color: var(--warn); border-color: var(--warn); }
+
+.window-strip { display: flex; height: 50px; border: 1px solid var(--border); }
+.wnd { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 4px; background: var(--bg-elevated); border-left: 1px solid var(--border); font-size: 11px; color: var(--text-muted); }
+.wnd:last-child { border-left: none; }
+.wnd.allow { background: rgba(0,212,170,0.08); color: var(--profit); font-weight: 600; }
+.wnd.block { background: rgba(255,71,87,0.06); color: var(--loss); }
+.wnd.active { background: rgba(255,140,0,0.15); color: var(--accent); font-weight: 700; border-top: 2px solid var(--accent); }
+.wnd .hrs { font-family: var(--mono); font-size: 10px; opacity: .7; }
+
+.ai-card { background: linear-gradient(135deg, rgba(168,85,247,0.08), rgba(6,182,212,0.08)); border: 1px solid rgba(168,85,247,0.3); padding: 14px; margin-bottom: 10px; }
+.ai-head { font-size: 11px; color: var(--funded); font-weight: 700; margin-bottom: 8px; }
+.ai-finding { font-size: 14px; line-height: 1.5; margin-bottom: 8px; }
+.ai-btn { padding: 4px 10px; background: transparent; border: 1px solid var(--border-strong); color: var(--text-primary); font-size: 12px; cursor: pointer; font-family: inherit; }
+
+.oath-card { background: linear-gradient(135deg, rgba(0,212,170,0.06), rgba(10,10,10,0)); border: 1.5px solid var(--profit); padding: 20px 24px; margin-bottom: 20px; }
+.oath-title { font-size: 14px; letter-spacing: 1.5px; color: var(--profit); font-weight: 700; margin-bottom: 4px; }
+.oath-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; }
+.oath-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; background: var(--bg-card); border: 1px solid var(--border); margin-bottom: 6px; cursor: pointer; }
+.oath-item .box { width: 20px; height: 20px; border: 2px solid var(--border-strong); flex-shrink: 0; }
+.oath-item.checked .box { background: var(--profit); border-color: var(--profit); position: relative; }
+.oath-item.checked .box::after { content: "✓"; position: absolute; top: -4px; left: 3px; color: #000; font-weight: 700; font-size: 14px; }
+.oath-item .txt { flex: 1; font-size: 14px; font-weight: 500; }
+.oath-item .num { font-family: var(--mono); color: var(--text-muted); font-size: 11px; }
+
+.giveback-card { background: rgba(245,158,11,0.08); border: 1px solid var(--warn); padding: 12px 14px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+section { margin-bottom: 40px; padding-top: 10px; }
+.sec-divider { margin: 30px 0; border-top: 1px dashed var(--border); padding-top: 20px; color: var(--text-muted); font-size: 12px; letter-spacing: 1px; }
+
+.btn { padding: 6px 14px; background: var(--bg-elevated); border: 1px solid var(--border-strong); color: var(--text-primary); font-family: inherit; font-size: 12px; cursor: pointer; }
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger { color: var(--loss); border-color: var(--loss); }
+.btn-primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+
+.cmd-palette { display: none; position: fixed; top: 100px; left: 50%; transform: translateX(-50%); width: 520px; background: var(--bg-card); border: 1px solid var(--border-strong); z-index: 1000; box-shadow: 0 20px 60px rgba(0,0,0,0.8); }
+.cmd-palette.open { display: block; }
+.cmd-input { width: 100%; background: transparent; border: none; padding: 16px; color: var(--text-primary); font-family: 'Heebo'; font-size: 15px; border-bottom: 1px solid var(--border); outline: none; direction: rtl; }
+.cmd-list { max-height: 400px; overflow-y: auto; }
+.cmd-item { padding: 10px 16px; display: flex; gap: 12px; align-items: center; cursor: pointer; font-size: 13px; }
+.cmd-item:hover, .cmd-item.active { background: var(--bg-hover); }
+.cmd-item .cmd-icon { width: 20px; color: var(--text-muted); }
+
+.sketch-banner { position: fixed; bottom: 0; left: 0; right: 0; background: var(--accent); color: #000; text-align: center; padding: 10px; font-weight: 700; font-size: 13px; z-index: 200; }
+.sketch-banner.loading { background: var(--warn); }
+.sketch-banner.ok { background: var(--profit); }
+
+/* Tabs */
+.tab-section { display: none; }
+.tab-section.active { display: block; }
+.sec-divider { display: none; }
+
+/* Legacy fallback link */
+.legacy-link {
+  display: inline-block;
+  padding: 6px 12px;
+  background: rgba(168,85,247,0.08);
+  color: var(--funded);
+  border: 1px solid var(--funded);
+  text-decoration: none;
+  font-size: 12px;
+  margin: 8px 0;
+}
+.legacy-link:hover { background: rgba(168,85,247,0.15); }
+
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.empty { color: var(--text-muted); font-style: italic; }
+
+.tilt-strip { display: flex; gap: 2px; height: 20px; margin-top: 8px; }
+.tilt-segment { flex: 1; background: var(--bg-elevated); border: 1px solid var(--border); }
+.tilt-segment.calm { background: rgba(0,212,170,0.4); }
+.tilt-segment.loss { background: rgba(255,71,87,0.4); }
+</style>
+</head>
+<body>
+
+<!-- ===== סרגל עליון ===== -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">◆ נהוראי · אלפא<span class="sub">טרמינל משמעת V2</span></div>
+    <div class="clock">
+      <span class="live-dot"></span>
+      <span id="clock">—</span>
+      <span style="margin-right:8px;color:var(--text-muted);">שעון ישראל</span>
+    </div>
+    <div class="cmd-hint" onclick="openCmd()">
+      חיפוש והפעלת פקודות <kbd>Ctrl+K</kbd>
+    </div>
+  </div>
+  <div class="account-switcher" id="accountSwitcher"></div>
+</div>
+
+<div class="cmd-palette" id="cmdPalette">
+  <input class="cmd-input" placeholder="הקלד פקודה או חפש..." autofocus>
+  <div class="cmd-list">
+    <div class="cmd-item active"><span class="cmd-icon">🎯</span>פתח צ'ק-ליסט כניסה</div>
+    <div class="cmd-item"><span class="cmd-icon">🧠</span>סמן SUDS היום</div>
+    <div class="cmd-item"><span class="cmd-icon">📖</span>פתח ספר סטאפים</div>
+    <div class="cmd-item"><span class="cmd-icon">🔁</span>הפעל/כבה מעתיק עסקאות</div>
+    <div class="cmd-item"><span class="cmd-icon">🛡️</span>הצג את החוקים שלי</div>
+  </div>
+</div>
+
+<div class="layout">
+
+  <nav class="sidebar">
+    <div class="nav-section-label">ניווט ראשי</div>
+    <div class="nav-item active" data-tab="today"><span class="icon">⌂</span>היום</div>
+    <div class="nav-item" data-tab="entry"><span class="icon">🚦</span>כניסה לעסקה</div>
+    <div class="nav-item" data-tab="trades"><span class="icon">⇄</span>עסקאות</div>
+    <div class="nav-item" data-tab="journal"><span class="icon">📓</span>יומן</div>
+    <div class="nav-item" data-tab="playbook"><span class="icon">📖</span>ספר סטאפים</div>
+    <div class="nav-item" data-tab="rules"><span class="icon">🛡️</span>החוקים שלי</div>
+    <div class="nav-item" data-tab="analytics"><span class="icon">📊</span>אנליטיקה</div>
+    <div class="nav-section-label" style="margin-top:20px;">אוטומציה</div>
+    <div class="nav-item" data-tab="copy"><span class="icon">🔁</span>מעתיק עסקאות<span class="nav-badge" id="copyBadge">—</span></div>
+    <div class="nav-section-label" style="margin-top:20px;">כללי</div>
+    <div class="nav-item" data-tab="settings"><span class="icon">⚙</span>הגדרות</div>
+    <div class="nav-item" style="opacity:.7;" onclick="window.location.href='index.html'"><span class="icon">⬅</span>טרמינל ישן</div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ========================================= -->
+    <!-- טאב: היום -->
+    <!-- ========================================= -->
+    <section class="tab-section active" data-tab="today">
+      <!-- Oath -->
+      <div class="oath-card">
+        <div class="oath-title">🛡️ שבועת הסוחר · <span id="oathDate">—</span></div>
+        <div class="oath-sub">קרא כל שורה בקול, וסמן. זה החוזה שלך עם עצמך להיום.</div>
+        <div class="oath-item" data-oath="0"><div class="box"></div><div class="txt">אני לא נוקם על הפסד קודם.</div><div class="num">01</div></div>
+        <div class="oath-item" data-oath="1"><div class="box"></div><div class="txt">אני לא נכנס בתוך הריינג' — Iron Rule.</div><div class="num">02</div></div>
+        <div class="oath-item" data-oath="2"><div class="box"></div><div class="txt">אני עוצר אחרי 2 עסקאות או $200 הפסד — מה שקודם.</div><div class="num">03</div></div>
+      </div>
+
+      <!-- Day Status -->
+      <div class="day-status" id="dayStatusBanner">
+        <div class="top">מצב היום</div>
+        <div class="main" id="dayStatusMain">טוען...</div>
+        <div class="sub" id="dayStatusSub">—</div>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">היום · פעיל עכשיו</div>
+        <div style="color:var(--text-muted);font-size:11px;" id="syncInfo">—</div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="grid-4">
+        <div class="kpi">
+          <div class="kpi-label">רווח/הפסד היום</div>
+          <div class="kpi-value" id="kpiPnL">—</div>
+          <div class="kpi-delta pnl-neutral" id="kpiPnLSub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">סיכון שנוצל</div>
+          <div class="kpi-value" id="kpiRisk">—</div>
+          <div class="kpi-delta pnl-neutral" id="kpiRiskSub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">SUDS</div>
+          <div class="kpi-value" id="kpiSUDS">—</div>
+          <div class="kpi-delta pnl-neutral" id="kpiSUDSSub">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Cooldown</div>
+          <div class="kpi-value" id="kpiCooldown">—</div>
+          <div class="kpi-delta pnl-neutral" id="kpiCooldownSub">—</div>
+        </div>
+      </div>
+
+      <!-- SUDS -->
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title">
+          <span>SUDS · צ'ק-אין רגשי (0-10)</span>
+          <span id="sudsStatus">—</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">
+          Subjective Units of Distress · מצב רגשי. סף לפעולה: <span class="num" id="sudsMax">6</span>.
+        </div>
+        <div class="suds-row" id="sudsRow"></div>
+      </div>
+
+      <!-- Trading Windows -->
+      <div class="card">
+        <div class="card-title">
+          <span>חלונות מסחר · רק בתוכם מותר</span>
+          <span id="windowNow">—</span>
+        </div>
+        <div class="window-strip" id="windowStrip"></div>
+      </div>
+
+      <!-- Giveback Warning -->
+      <div class="giveback-card">
+        <div>
+          <div style="font-weight:600;color:var(--warn);font-size:13px;">⚠ כלל ה-30% של SMB</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;">
+            אם ה-P&L היום ירד מהשיא בלמעלה מ-<span class="num" id="givebackPct">30%</span> - סימן שהמומנטום נגמר.
+          </div>
+        </div>
+        <div style="text-align:left;">
+          <div style="font-size:11px;color:var(--text-muted);">שיא היום</div>
+          <div class="num" id="givebackPeak" style="font-size:16px;font-weight:600;">—</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:4px;">סף Giveback: <span class="num" id="givebackThreshold">—</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: החוקים שלי -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="rules">
+      <div class="section-header">
+        <div class="section-title">החוקים שלי · שלא נשברים</div>
+      </div>
+
+      <div class="card highlight-accent">
+        <div class="card-title" style="color:var(--accent);">🛡️ 3 השבועות היומיות</div>
+        <div class="rule-row oath"><span class="rule-num">01</span><div><div class="rule-title">אני לא נוקם על הפסד קודם</div><div class="rule-desc">האויב הכי גדול של סוחר. כל עסקה נקמה מגדילה את ההפסד.</div></div></div>
+        <div class="rule-row oath"><span class="rule-num">02</span><div><div class="rule-title">אני לא נכנס בתוך הריינג' — Iron Rule</div><div class="rule-desc">מותר רק מחוץ לטווח של סשן אסיה. בתוך הריינג' זה מלכודת נזילות.</div></div></div>
+        <div class="rule-row oath"><span class="rule-num">03</span><div><div class="rule-title">אני עוצר אחרי 2 עסקאות או $200 הפסד</div><div class="rule-desc">מה שקודם. אין "ננסה עוד אחת".</div></div></div>
+      </div>
+
+      <div class="card highlight-loss">
+        <div class="card-title" style="color:var(--loss);">⚔️ חוקי הברזל</div>
+        <table>
+          <thead><tr><th>מונח</th><th>הכלל</th></tr></thead>
+          <tbody>
+            <tr><td><strong style="color:var(--loss);">Iron Rule</strong></td><td><strong>אסור</strong> להיכנס בתוך ריינג' אסיה</td></tr>
+            <tr><td><strong>Sequential Rule</strong></td><td>כלל רצף — רק אזור פעיל אחד בכל צד</td></tr>
+            <tr><td><strong>Trading Windows</strong></td><td>חלונות מסחר: <span class="num">07:00-16:00</span> ו-<span class="num">17:00-21:00</span> בלבד</td></tr>
+            <tr><td><strong>Cooldown</strong></td><td>נעילה של <span class="num" id="rCool">—</span> דקות אחרי <span class="num" id="rCoolAfter">—</span> הפסדים ברצף</td></tr>
+            <tr><td><strong>SUDS</strong></td><td>מצב רגשי 0-10 · אסור לסחור מעל <span class="num" id="rSuds">—</span></td></tr>
+            <tr><td><strong>Playbook</strong></td><td>אין ברשימת הסטאפים = אין עסקה</td></tr>
+            <tr><td><strong>30% Giveback</strong></td><td>ירידה של <span class="num" id="rGive">—</span>% מהשיא היומי = עצור, המומנטום נגמר</td></tr>
+            <tr><td><strong>3 נרות רטסט</strong></td><td>אין קונפירמציה = אין כניסה</td></tr>
+            <tr><td><strong>News Blackout</strong></td><td>אין כניסה 30 דק' לפני/אחרי חדשות High-Impact</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📏 הגבולות המספריים שלך (מה-localStorage)</div>
+        <div class="grid-3">
+          <div class="kpi"><div class="kpi-label">סיכון יומי מקסימלי</div><div class="kpi-value pnl-negative" id="limDaily">—</div></div>
+          <div class="kpi"><div class="kpi-label">עסקאות ליום</div><div class="kpi-value" id="limMax">—</div></div>
+          <div class="kpi"><div class="kpi-label">Cooldown אחרי</div><div class="kpi-value" id="limCoolAfter">—</div></div>
+          <div class="kpi"><div class="kpi-label">משך Cooldown</div><div class="kpi-value" id="limCoolMin">—</div></div>
+          <div class="kpi"><div class="kpi-label">Giveback סף</div><div class="kpi-value pnl-negative" id="limGive">—</div></div>
+          <div class="kpi"><div class="kpi-label">SUDS מקסימלי</div><div class="kpi-value" id="limSuds">—</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: מעתיק עסקאות -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="copy">
+      <div class="section-header">
+        <div class="section-title">מעתיק עסקאות</div>
+        <div id="copyStatus">—</div>
+      </div>
+
+      <div class="grid-2" id="copyAccounts"></div>
+
+      <div class="card" style="margin-top:12px;">
+        <div class="card-title"><span>יומן החלטות</span><span id="copyCountHdr">—</span></div>
+        <div id="copyDecisions"></div>
+      </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: עסקאות -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="trades">
+      <div class="section-header">
+        <div class="section-title">עסקאות · <span id="tradesSubtitle">—</span></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn">סינון</button>
+          <button class="btn">ייצוא</button>
+        </div>
+      </div>
+      <div class="card" style="padding:0;">
+        <table>
+          <thead><tr>
+            <th>שעה</th><th>חשבון</th><th>נכס</th><th>כיוון</th><th>כניסה</th><th>יציאה</th><th>Pts</th><th>P&L</th><th>תוצאה</th>
+          </tr></thead>
+          <tbody id="tradesTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: אנליטיקה -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="analytics">
+      <div class="section-header">
+        <div class="section-title">אנליטיקה · מגלה היתרון שלך</div>
+      </div>
+
+      <div class="grid-5">
+        <div class="kpi"><div class="kpi-label">סה"כ עסקאות</div><div class="kpi-value" id="aTotal">—</div></div>
+        <div class="kpi"><div class="kpi-label">אחוז ניצחון</div><div class="kpi-value" id="aWinRate">—</div></div>
+        <div class="kpi"><div class="kpi-label">סה"כ P&L</div><div class="kpi-value" id="aPnL">—</div></div>
+        <div class="kpi"><div class="kpi-label">הכי טוב</div><div class="kpi-value pnl-positive" id="aBest">—</div></div>
+        <div class="kpi"><div class="kpi-label">הכי גרוע</div><div class="kpi-value pnl-negative" id="aWorst">—</div></div>
+      </div>
+
+      <div class="chart-container" style="margin-top:12px;">
+        <div class="card-title">
+          <span>עקומת הון · מצטבר</span>
+          <span style="color:var(--text-muted);" id="curveInfo">—</span>
+        </div>
+        <div class="chart" id="equityChart"></div>
+        <div style="margin-top:8px;">
+          <div style="font-size:11px;color:var(--text-muted);">תוצאות עסקאות (ירוק=ניצחון, אדום=הפסד)</div>
+          <div class="tilt-strip" id="winLossStrip"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:12px;">
+        <div class="card">
+          <div class="card-title"><span>חשבונות · יתרה חיה</span></div>
+          <table>
+            <thead><tr><th>חשבון</th><th>יתרה</th><th>P&L היום</th><th>P&L שבוע</th><th>עסקאות</th></tr></thead>
+            <tbody id="accountsTable"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>ביצועים לפי Setup</span></div>
+          <table>
+            <thead><tr><th>Setup</th><th>עסקאות</th><th>ניצחון</th></tr></thead>
+            <tbody id="setupTable"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: ספר סטאפים -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="playbook">
+      <div class="section-header">
+        <div class="section-title">ספר הסטאפים שלי · <span id="pbCount">—</span> setups</div>
+        <a href="index.html#playbook" class="legacy-link">✎ עריכת setups בטרמינל הישן</a>
+      </div>
+      <div class="grid-3" id="playbookGrid"></div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: כניסה לעסקה (זמני - מפנה לטרמינל הישן) -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="entry">
+      <div class="section-header">
+        <div class="section-title">כניסה לעסקה</div>
+      </div>
+      <div class="card" style="text-align:center;padding:40px;">
+        <div style="font-size:16px;margin-bottom:12px;">🚦 תהליך הכניסה המלא</div>
+        <div style="color:var(--text-muted);font-size:13px;margin-bottom:20px;line-height:1.7;">
+          צ'ק-ליסט 8 שלבים · מחשבון פוזיציה (MNQ/MES/MGC/MCL) · Submit ליומן<br>
+          הפיצ'ר הזה בפיתוח - לעת עתה השתמש בטרמינל הישן.
+        </div>
+        <a href="index.html#entry" class="legacy-link" style="font-size:14px;padding:10px 20px;">🚦 פתח צ'ק-ליסט כניסה בטרמינל הישן</a>
+      </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: יומן (זמני - מפנה לטרמינל הישן) -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="journal">
+      <div class="section-header">
+        <div class="section-title">יומן · עם תמונות וסקירות</div>
+      </div>
+      <div class="card" style="text-align:center;padding:40px;">
+        <div style="font-size:16px;margin-bottom:12px;">📓 היומן המלא</div>
+        <div style="color:var(--text-muted);font-size:13px;margin-bottom:20px;line-height:1.7;">
+          כל העסקאות (אוטומטיות + ידניות) · תמונות גרפים · מודל סקירה עם תיוג טעויות · ציון A/B/C<br>
+          הפיצ'ר הזה בפיתוח - לעת עתה השתמש בטרמינל הישן.
+        </div>
+        <a href="index.html#journal" class="legacy-link" style="font-size:14px;padding:10px 20px;">📓 פתח יומן בטרמינל הישן</a>
+      </div>
+      <div style="margin-top:12px;color:var(--text-muted);font-size:11px;text-align:center;">
+        💡 הערה: הלשונית "עסקאות" כאן מציגה את העסקאות האוטומטיות החיות של היום (רק קריאה).
+      </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: הגדרות (זמני - מפנה לטרמינל הישן) -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="settings">
+      <div class="section-header">
+        <div class="section-title">הגדרות</div>
+      </div>
+      <div class="card">
+        <div class="card-title">📏 הגבולות הנוכחיים (לקריאה)</div>
+        <div class="grid-3">
+          <div class="kpi"><div class="kpi-label">סיכון יומי מקסימלי</div><div class="kpi-value pnl-negative" id="setDaily">—</div></div>
+          <div class="kpi"><div class="kpi-label">עסקאות ליום</div><div class="kpi-value" id="setMax">—</div></div>
+          <div class="kpi"><div class="kpi-label">Cooldown אחרי</div><div class="kpi-value" id="setCoolAfter">—</div></div>
+          <div class="kpi"><div class="kpi-label">משך Cooldown</div><div class="kpi-value" id="setCoolMin">—</div></div>
+          <div class="kpi"><div class="kpi-label">Giveback סף</div><div class="kpi-value pnl-negative" id="setGive">—</div></div>
+          <div class="kpi"><div class="kpi-label">SUDS מקסימלי</div><div class="kpi-value" id="setSuds">—</div></div>
+        </div>
+      </div>
+      <div class="card" style="text-align:center;padding:30px;">
+        <div style="color:var(--text-muted);font-size:13px;margin-bottom:16px;">
+          לעריכת הגבולות / גיבוי / שחזור - השתמש בטרמינל הישן. כל שינוי יחול מיידית גם כאן (localStorage משותף).
+        </div>
+        <a href="index.html#settings" class="legacy-link" style="font-size:14px;padding:10px 20px;">⚙ פתח הגדרות בטרמינל הישן</a>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="sketch-banner loading" id="banner">⏳ טוען את נתוני האמת שלך מ-Tradovate ומה-localStorage...</div>
+
+<script>
+// ===== CONSTANTS =====
+const SYNC_URL = 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/takeprofit_trades.json';
+const POINT_VALUE = { MNQ:2, MES:5, MGC:10, MCL:100, NQ:20, ES:50, GC:100 };
+
+// Map Tradovate contract IDs to symbol roots. The sample data shows 4706770 is MNQ.
+// Can be extended as more contracts appear.
+const CONTRACT_SYMBOL = { 4706770: 'MNQ' };
+
+// Default settings fallback
+const DEFAULT_SETTINGS = {
+  dailyCap: 200, maxTrades: 2, coolAfter: 2, coolMin: 15, giveback: 30, sudsMax: 6,
+};
+const DEFAULT_PLAYBOOK = [
+  { id:'poi_fvg',  name:'POI + FVG (בסיס)',       riskTier:100, criteria:'אזור סטייה עם FVG חוקי (5-50 נק\', לא נאכל). כניסה על retest + failure.' },
+  { id:'poi_prev', name:'POI + FVG + Previous',   riskTier:120, criteria:'הבסיס + חיזוק של PDH/PDL/PWH/PWL. סבירות גבוהה יותר לתגובה.' },
+  { id:'poi_ifvg', name:'POI + FVG + IFVG',       riskTier:120, criteria:'הבסיס + IFVG על 1m/2m/3m/5m בכיוון ההפוך לתנועה.' },
+  { id:'poi_smt',  name:'POI + FVG + SMT ⭐',       riskTier:150, criteria:'הבסיס + SMT NQ↔ES / Gold↔Silver על 5m+. Setup החזק ביותר.' },
+  { id:'smt_solo', name:'SMT Standalone (Path B)', riskTier:50,  criteria:'SMT בלי POI. Max 2/יום. IFVG חובה. סיכון מופחת.' },
+  { id:'bpr_disp', name:'BPR + Displacement',     riskTier:100, criteria:'BPR (חפיפת bull+bear FVG) עם displacement candle לכיוון.' },
+];
+
+// ===== HELPERS =====
+const LS = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
+};
+const $ = id => document.getElementById(id);
+const todayKey = () => new Date().toISOString().slice(0,10);
+const fmt$ = v => (v>=0?'+':'') + '$' + Math.abs(v).toFixed(0);
+const fmtNum = v => v.toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+const pnlClass = v => v>0 ? 'pnl-positive' : (v<0 ? 'pnl-negative' : 'pnl-neutral');
+const he_hhmm = ts => {
+  if (!ts) return '—';
+  const d = typeof ts === 'string' ? new Date(ts) : new Date(ts);
+  return d.toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit'});
+};
+const he_hhmmss = ts => {
+  const d = typeof ts === 'string' ? new Date(ts) : new Date(ts);
+  return d.toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+};
+
+// Compute P&L from pts_diff using contract symbol
+function computeTradePnL(t) {
+  const sym = CONTRACT_SYMBOL[t.contract_id] || 'MNQ';
+  const pv = POINT_VALUE[sym] || 2;
+  const pts = (typeof t.pts_diff === 'number') ? t.pts_diff : 0;
+  const n = t.contracts || 0;
+  return { pnl: pts * pv * n, symbol: sym };
+}
+
+// ===== CLOCK =====
+setInterval(() => {
+  const d = new Date();
+  $('clock').textContent = String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0');
+}, 1000);
+
+// ===== COMMAND PALETTE =====
+function openCmd() { $('cmdPalette').classList.toggle('open'); }
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); openCmd(); }
+  if (e.key === 'Escape') $('cmdPalette').classList.remove('open');
+});
+function showTab(tabName) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+  const nav = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
+  const sec = document.querySelector(`.tab-section[data-tab="${tabName}"]`);
+  if (nav) nav.classList.add('active');
+  if (sec) sec.classList.add('active');
+  location.hash = tabName;
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.nav-item[data-tab]').forEach(item => {
+  item.addEventListener('click', () => showTab(item.dataset.tab));
+});
+// Deep-link via hash on load
+window.addEventListener('DOMContentLoaded', () => {
+  const h = location.hash.replace('#','');
+  if (h && document.querySelector(`.tab-section[data-tab="${h}"]`)) showTab(h);
+});
+
+// ===== LOAD USER STATE FROM localStorage =====
+const settings = { ...DEFAULT_SETTINGS, ...LS.get('dt_settings', {}) };
+const userPlaybook = LS.get('dt_playbook', DEFAULT_PLAYBOOK);
+const userManualTrades = LS.get('dt_trades', []);
+const todaySuds = LS.get('dt_suds_' + todayKey(), null);
+const cooldownUntil = LS.get('dt_cooldown', 0);
+const todayOath = LS.get('dt_oath_' + todayKey(), [false, false, false]);
+
+// ===== RENDER SETTINGS-DRIVEN SECTIONS =====
+$('rCool').textContent = settings.coolMin;
+$('rCoolAfter').textContent = settings.coolAfter;
+$('rSuds').textContent = settings.sudsMax;
+$('rGive').textContent = settings.giveback;
+$('limDaily').textContent = '$' + settings.dailyCap;
+$('limMax').textContent = settings.maxTrades;
+$('limCoolAfter').textContent = settings.coolAfter + ' הפסדים';
+$('limCoolMin').textContent = settings.coolMin + ' דק\'';
+$('limGive').textContent = settings.giveback + '%';
+$('limSuds').textContent = settings.sudsMax;
+$('sudsMax').textContent = settings.sudsMax;
+$('givebackPct').textContent = settings.giveback + '%';
+// Settings tab mirror
+$('setDaily').textContent = '$' + settings.dailyCap;
+$('setMax').textContent = settings.maxTrades;
+$('setCoolAfter').textContent = settings.coolAfter + ' הפסדים';
+$('setCoolMin').textContent = settings.coolMin + ' דק\'';
+$('setGive').textContent = settings.giveback + '%';
+$('setSuds').textContent = settings.sudsMax;
+
+// ===== OATH =====
+function renderOath() {
+  $('oathDate').textContent = new Date().toLocaleDateString('he-IL', {day:'2-digit', month:'long', year:'numeric'});
+  document.querySelectorAll('.oath-item').forEach((el, i) => {
+    if (todayOath[i]) el.classList.add('checked');
+    el.addEventListener('click', () => {
+      todayOath[i] = !todayOath[i];
+      el.classList.toggle('checked');
+      localStorage.setItem('dt_oath_' + todayKey(), JSON.stringify(todayOath));
+    });
+  });
+}
+renderOath();
+
+// ===== SUDS =====
+function renderSUDS() {
+  const row = $('sudsRow');
+  row.innerHTML = '';
+  for (let i = 0; i <= 10; i++) {
+    const b = document.createElement('div');
+    b.className = 'suds-btn' + (i === todaySuds ? ' active' : '') + (i > settings.sudsMax ? ' danger' : '');
+    b.textContent = i;
+    b.addEventListener('click', () => {
+      localStorage.setItem('dt_suds_' + todayKey(), JSON.stringify(i));
+      location.reload();
+    });
+    row.appendChild(b);
+  }
+  if (todaySuds === null) {
+    $('sudsStatus').innerHTML = '<span style="color:var(--warn)">לא סומן היום</span>';
+    $('kpiSUDS').textContent = '—';
+    $('kpiSUDSSub').textContent = 'לא סומן היום';
+  } else {
+    const ok = todaySuds <= settings.sudsMax;
+    $('sudsStatus').innerHTML = ok
+      ? `<span style="color:var(--profit)">סומן · ${todaySuds}/10</span>`
+      : `<span style="color:var(--loss)">מעל הסף! ${todaySuds}/10</span>`;
+    $('kpiSUDS').textContent = todaySuds;
+    $('kpiSUDS').className = 'kpi-value ' + (ok ? 'pnl-positive' : 'pnl-negative');
+    $('kpiSUDSSub').textContent = ok ? `מתחת לסף ${settings.sudsMax} ✓` : `מעל הסף ${settings.sudsMax} ✗`;
+  }
+}
+renderSUDS();
+
+// ===== TRADING WINDOWS =====
+function renderWindows() {
+  const strip = $('windowStrip');
+  const now = new Date();
+  const h = now.getHours();
+  const wins = [
+    { label:'בוקר מוקדם', hrs:'00:00-07:00', type:'block', from:0, to:7 },
+    { label:'בוקר-צהריים', hrs:'07:00-16:00', type:'allow', from:7, to:16 },
+    { label:'הפסקה', hrs:'16:00-17:00', type:'block', from:16, to:17 },
+    { label:'ערב', hrs:'17:00-21:00', type:'allow', from:17, to:21 },
+    { label:'לילה', hrs:'21:00-00:00', type:'block', from:21, to:24 },
+  ];
+  strip.innerHTML = '';
+  let activeLabel = '';
+  wins.forEach(w => {
+    const isActive = h >= w.from && h < w.to;
+    const d = document.createElement('div');
+    d.className = 'wnd ' + (isActive ? 'active' : w.type);
+    d.innerHTML = `<span>${w.label}</span><span class="hrs">${w.hrs}</span>`;
+    strip.appendChild(d);
+    if (isActive) activeLabel = w.type === 'allow' ? '✓ ' + w.hrs : '✗ ' + w.hrs;
+  });
+  $('windowNow').textContent = activeLabel;
+  $('windowNow').style.color = activeLabel.startsWith('✓') ? 'var(--profit)' : 'var(--loss)';
+  return wins.find(w => h >= w.from && h < w.to);
+}
+const currentWindow = renderWindows();
+
+// ===== COOLDOWN =====
+function renderCooldown() {
+  const now = Date.now();
+  if (cooldownUntil > now) {
+    const mins = Math.ceil((cooldownUntil - now) / 60000);
+    $('kpiCooldown').textContent = mins + ' דק\'';
+    $('kpiCooldown').className = 'kpi-value pnl-negative';
+    $('kpiCooldownSub').textContent = 'נעילה פעילה!';
+  } else {
+    $('kpiCooldown').textContent = '—';
+    $('kpiCooldown').className = 'kpi-value';
+    $('kpiCooldownSub').textContent = 'אין נעילה פעילה';
+  }
+}
+renderCooldown();
+
+// ===== PLAYBOOK =====
+function renderPlaybook() {
+  $('pbCount').textContent = userPlaybook.length;
+  $('playbookGrid').innerHTML = userPlaybook.map(p => {
+    const isStar = p.id === 'poi_smt';
+    return `<div class="playbook-card ${isStar?'star':''}">
+      <div class="playbook-head">
+        <div>
+          <div class="playbook-name">${p.name}</div>
+          <div style="font-size:11px;color:var(--text-muted);">מזהה: ${p.id}${isStar?' · ⭐ החזק ביותר':''}</div>
+        </div>
+        <span class="playbook-risk">$${p.riskTier}</span>
+      </div>
+      <div class="playbook-criteria">${p.criteria}</div>
+      <div class="playbook-stats">
+        <span class="empty">תידרש תיוג ידני של עסקאות כדי להפיק סטטיסטיקה</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+renderPlaybook();
+
+// ===== FETCH LIVE DATA =====
+async function loadLiveData() {
+  const banner = $('banner');
+  try {
+    const r = await fetch(SYNC_URL + '?ts=' + Date.now(), { cache:'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    renderAccounts(d);
+    renderTradesTable(d);
+    renderCopyTraderSection(d);
+    renderAnalytics(d);
+    renderDayStatus(d);
+    renderGiveback(d);
+    const genAt = new Date(d.generated_at);
+    const mins = Math.round((Date.now() - genAt.getTime()) / 60000);
+    const when = mins < 2 ? 'עכשיו' : mins < 60 ? `לפני ${mins} דק'` : `לפני ${Math.round(mins/60)} שע'`;
+    $('syncInfo').textContent = `סונכרן ${when} מ-Tradovate`;
+    banner.className = 'sketch-banner ok';
+    banner.textContent = `✓ נתוני אמת נטענו · ${when}`;
+  } catch (e) {
+    banner.textContent = '✗ נכשל לטעון נתוני אמת: ' + e.message;
+    banner.style.background = 'var(--loss)';
+  }
+}
+
+// ===== RENDER: ACCOUNTS =====
+function renderAccounts(d) {
+  const accs = d.accounts || [];
+  // Topbar switcher
+  const sw = $('accountSwitcher');
+  sw.innerHTML = accs.map((a, i) => {
+    const pnl = a.realized_pnl_today || 0;
+    return `<div class="acc-pill ${i===0?'active':''}">
+      <span style="color:var(--funded)">●</span>
+      <span class="acc-id">${a.name.slice(0,8)}...</span>
+      <span class="pnl ${pnlClass(pnl)}">${fmt$(pnl)}</span>
+    </div>`;
+  }).join('');
+  // Analytics accounts table
+  $('accountsTable').innerHTML = accs.map(a => {
+    const pnlT = a.realized_pnl_today || 0;
+    const pnlW = a.realized_pnl_week || 0;
+    return `<tr>
+      <td class="num">${a.name}</td>
+      <td class="num">$${fmtNum(a.balance_current)}</td>
+      <td class="num ${pnlClass(pnlT)}">${fmt$(pnlT)}</td>
+      <td class="num ${pnlClass(pnlW)}">${fmt$(pnlW)}</td>
+      <td class="num">${a.fills_today || 0}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ===== RENDER: TRADES TABLE =====
+function renderTradesTable(d) {
+  const trades = (d.trades || []).slice().sort((a,b) => new Date(b.entry_ts) - new Date(a.entry_ts));
+  $('tradesSubtitle').textContent = `${trades.length} עסקאות היום`;
+  if (!trades.length) {
+    $('tradesTable').innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">אין עסקאות היום</td></tr>';
+    return;
+  }
+  $('tradesTable').innerHTML = trades.map(t => {
+    const { pnl, symbol } = computeTradePnL(t);
+    return `<tr>
+      <td class="num">${he_hhmm(t.entry_ts)}</td>
+      <td style="font-size:11px;">${(t.account||'—').slice(0,10)}...</td>
+      <td class="num">${symbol}</td>
+      <td class="${t.direction==='LONG'?'pnl-positive':'pnl-negative'}">${t.direction==='LONG'?'LONG':'SHORT'}</td>
+      <td class="num">${t.entry_price||'—'}</td>
+      <td class="num">${t.exit_price||'—'}</td>
+      <td class="num ${pnlClass(t.pts_diff||0)}">${(t.pts_diff||0).toFixed(2)}</td>
+      <td class="num ${pnlClass(pnl)}">${fmt$(pnl)}</td>
+      <td><span class="status-pill ${t.outcome==='WIN'?'status-active':t.outcome==='LOSS'?'':'status-testing'}" style="${t.outcome==='LOSS'?'color:var(--loss);border-color:var(--loss)':''}">${t.outcome||'OPEN'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ===== RENDER: COPY TRADER =====
+function renderCopyTraderSection(d) {
+  const ct = d.copy_trader;
+  if (!ct || !ct.config || !ct.config.enabled) {
+    $('copyStatus').textContent = '⚫ כבוי';
+    $('copyAccounts').innerHTML = '<div class="empty" style="grid-column:span 2;text-align:center;padding:30px;">מעתיק עסקאות לא פעיל</div>';
+    $('copyDecisions').innerHTML = '';
+    $('copyBadge').textContent = '—';
+    return;
+  }
+  const mode = ct.config.mode;
+  const modeColor = mode === 'live' ? 'var(--loss)' : 'var(--warn)';
+  const modeTxt = mode === 'live' ? '🔴 LIVE' : '🧪 מצב בדיקה (Dry Run)';
+  $('copyStatus').innerHTML = `<span style="color:${modeColor};font-weight:600;">${modeTxt}</span>`;
+
+  // Account cards
+  const detected = ct.detected_accounts || [];
+  const accs = d.accounts || [];
+  const accsByName = Object.fromEntries(accs.map(a => [a.name, a]));
+  $('copyAccounts').innerHTML = detected.map((name, i) => {
+    const a = accsByName[name] || { balance_current: 0, realized_pnl_today: 0, fills_today: 0 };
+    const isFirst = i === 0;
+    const label = isFirst ? '★ חשבון ראשי (מקור)' : '↳ חשבון מראה (יעד)';
+    const labelColor = isFirst ? 'var(--accent)' : 'var(--info)';
+    const border = isFirst ? 'border-color:var(--accent);' : '';
+    return `<div class="card" style="${border}">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <span style="color:${labelColor};font-size:11px;">${label}</span>
+          <div class="num" style="font-size:13px;margin-top:4px;">${name}</div>
+          <div style="color:var(--funded);font-size:11px;">● Lucid · Customer</div>
+        </div>
+        <div style="text-align:left;">
+          <div class="num" style="font-size:22px;font-weight:600;">$${fmtNum(a.balance_current)}</div>
+          <div class="num ${pnlClass(a.realized_pnl_today)}">${fmt$(a.realized_pnl_today)} היום</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:11px;">
+        <span><span style="color:var(--text-muted);">עסקאות היום:</span> ${a.fills_today||0}</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Decisions
+  const decs = (ct.recent_decisions || []).slice().reverse();
+  $('copyCountHdr').textContent = `${decs.length} החלטות`;
+  $('copyBadge').textContent = decs.length || '—';
+  if (!decs.length) {
+    $('copyDecisions').innerHTML = '<div class="empty" style="text-align:center;padding:20px;">אין פעילות עדיין היום</div>';
+    return;
+  }
+  $('copyDecisions').innerHTML = decs.slice(0, 15).map(dec => {
+    const isBuy = (dec.action||'').startsWith('BUY');
+    const targets = (dec.would_copy_to || []).join(', ') || '(אין יעדים)';
+    return `<div class="decision ${isBuy?'action-buy':'action-sell'}">
+      <div class="decision-head">
+        <div>
+          <span class="decision-action ${isBuy?'pnl-positive':'pnl-negative'}">${isBuy?'קנייה':'מכירה'} · ${dec.action.split(' ')[1]||'1'} חוזים</span>
+          <span class="num" style="margin-right:12px;">contract ${dec.contract_id}</span>
+        </div>
+        <span class="decision-time">${he_hhmmss(dec.ts)}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);">
+        מקור: <span class="num" style="color:var(--accent);">${dec.source_account}</span> ·
+        net: ${dec.prev_netPos} → ${dec.new_netPos}
+      </div>
+      <div class="decision-mirror">
+        <span class="chk-ok">✓</span>
+        <span><strong>היה מועתק ל:</strong> <span class="num">${targets}</span></span>
+        ${dec.bounded_mirror ? `<span style="margin-right:auto;color:var(--warn);font-size:11px;">${dec.bounded_mirror}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ===== RENDER: ANALYTICS (aggregate over live trades) =====
+function renderAnalytics(d) {
+  const trades = d.trades || [];
+  // Compute P&L per trade
+  const withPnl = trades.map(t => ({ ...t, ...computeTradePnL(t) }));
+  const total = withPnl.length;
+  const wins = withPnl.filter(t => t.outcome === 'WIN').length;
+  const losses = withPnl.filter(t => t.outcome === 'LOSS').length;
+  const pnlSum = withPnl.reduce((s,t) => s + t.pnl, 0);
+  const best = withPnl.reduce((max,t) => t.pnl > max ? t.pnl : max, 0);
+  const worst = withPnl.reduce((min,t) => t.pnl < min ? t.pnl : min, 0);
+  $('aTotal').textContent = total;
+  $('aWinRate').textContent = total ? Math.round(wins/total*100) + '%' : '—';
+  $('aWinRate').className = 'kpi-value ' + (total && wins/total >= 0.5 ? 'pnl-positive' : 'pnl-negative');
+  $('aPnL').textContent = total ? fmt$(pnlSum) : '—';
+  $('aPnL').className = 'kpi-value ' + pnlClass(pnlSum);
+  $('aBest').textContent = total ? fmt$(best) : '—';
+  $('aWorst').textContent = total ? fmt$(worst) : '—';
+
+  // Equity curve - cumulative P&L by trade sequence
+  const sorted = withPnl.slice().sort((a,b) => new Date(a.entry_ts) - new Date(b.entry_ts));
+  let cum = 0;
+  const points = sorted.map(t => { cum += t.pnl; return cum; });
+  drawEquityChart(points);
+
+  // Win/loss strip
+  $('winLossStrip').innerHTML = sorted.map(t =>
+    `<div class="tilt-segment ${t.outcome==='WIN'?'calm':'loss'}"></div>`
+  ).join('');
+  $('curveInfo').textContent = `${total} עסקאות · סה"כ ${fmt$(pnlSum)}`;
+
+  // Setup table (will be empty since live trades aren't tagged to playbook yet)
+  const setupTbody = $('setupTable');
+  // Group by playbook if available on manual trades; otherwise show empty
+  if (userManualTrades.length) {
+    const byPb = {};
+    userManualTrades.forEach(t => {
+      const k = t.playbook_name || '—';
+      if (!byPb[k]) byPb[k] = { n: 0, wins: 0 };
+      byPb[k].n++;
+      if (t.outcome === 'WIN') byPb[k].wins++;
+    });
+    setupTbody.innerHTML = Object.entries(byPb).map(([name,s]) =>
+      `<tr><td>${name}</td><td class="num">${s.n}</td><td class="num ${s.wins/s.n>=0.5?'pnl-positive':''}">${Math.round(s.wins/s.n*100)}%</td></tr>`
+    ).join('');
+  } else {
+    setupTbody.innerHTML = '<tr><td colspan="3" class="empty" style="text-align:center;padding:20px;">תיוג ידני של עסקאות יציג כאן ביצועים לפי setup</td></tr>';
+  }
+}
+
+function drawEquityChart(points) {
+  const svg = `<svg viewBox="0 0 800 180" preserveAspectRatio="none">
+    ${!points.length ? '<text x="400" y="90" fill="#6B7280" font-size="12" text-anchor="middle">אין נתונים</text>' : (() => {
+      const max = Math.max(...points, 0, 1);
+      const min = Math.min(...points, 0, -1);
+      const range = max - min || 1;
+      const xStep = 800 / Math.max(points.length - 1, 1);
+      const yFor = v => 170 - ((v - min) / range) * 160;
+      // Zero line
+      const zeroY = yFor(0);
+      const path = points.map((v, i) => `${i===0?'M':'L'} ${i*xStep} ${yFor(v)}`).join(' ');
+      const fill = points.map((v, i) => `${i===0?'M':'L'} ${i*xStep} ${yFor(v)}`).join(' ') + ` L ${(points.length-1)*xStep} ${zeroY} L 0 ${zeroY} Z`;
+      const lastPnl = points[points.length-1];
+      const color = lastPnl >= 0 ? '#00D4AA' : '#FF4757';
+      const fillColor = lastPnl >= 0 ? 'rgba(0,212,170,0.1)' : 'rgba(255,71,87,0.1)';
+      return `
+        <line x1="0" y1="${zeroY}" x2="800" y2="${zeroY}" stroke="#3A3A3A" stroke-dasharray="4 4"/>
+        <path d="${fill}" fill="${fillColor}"/>
+        <path d="${path}" fill="none" stroke="${color}" stroke-width="2"/>
+      `;
+    })()}
+  </svg>`;
+  $('equityChart').innerHTML = svg;
+}
+
+// ===== DAY STATUS LOGIC =====
+function renderDayStatus(d) {
+  const accs = d.accounts || [];
+  const todayPnl = accs.reduce((s,a) => s + (a.realized_pnl_today || 0), 0);
+  const fillsToday = accs.reduce((s,a) => s + (a.fills_today || 0), 0);
+  const inWindow = currentWindow && currentWindow.type === 'allow';
+  const underCap = todayPnl > -settings.dailyCap;
+  const sudsOk = todaySuds === null || todaySuds <= settings.sudsMax;
+  const underTradeLim = Math.floor(fillsToday / 2) < settings.maxTrades; // each trade = 2 fills typically
+  const cooldownActive = cooldownUntil > Date.now();
+
+  const banner = $('dayStatusBanner');
+  banner.className = 'day-status';
+  let main, sub, cls;
+  if (!inWindow) { cls='waiting'; main='⏸ מחוץ לחלון מסחר'; sub='המתן לחלון הבא'; }
+  else if (cooldownActive) { cls='locked'; main='🔒 Cooldown פעיל'; sub='המתן לסיום הנעילה'; }
+  else if (!underCap) { cls='locked'; main='🚫 נחצתה תקרת הפסד יומית'; sub=`הפסדת ${fmt$(todayPnl)} · תקרה: -$${settings.dailyCap}`; }
+  else if (!underTradeLim) { cls='locked'; main='🚫 חרגת ממכסת עסקאות'; sub=`${fillsToday/2} עסקאות · מגבלה: ${settings.maxTrades}`; }
+  else if (!sudsOk) { cls='locked'; main='🚫 SUDS גבוה מדי'; sub=`${todaySuds}/10 · מקסימום ${settings.sudsMax}`; }
+  else { cls='trading'; main='✓ אפשר לסחור'; sub=`${fillsToday/2} עסקאות · ${fmt$(settings.dailyCap + todayPnl)} נותרו לסיכון`; }
+  banner.classList.add(cls);
+  $('dayStatusMain').textContent = main;
+  $('dayStatusSub').textContent = sub;
+
+  // KPIs
+  $('kpiPnL').textContent = fmt$(todayPnl);
+  $('kpiPnL').className = 'kpi-value ' + pnlClass(todayPnl);
+  $('kpiPnLSub').textContent = `${Math.round(fillsToday/2)} עסקאות סגורות`;
+  const riskUsed = todayPnl < 0 ? Math.abs(todayPnl) : 0;
+  $('kpiRisk').textContent = fmt$(-riskUsed);
+  $('kpiRisk').className = 'kpi-value ' + (riskUsed === 0 ? '' : 'pnl-negative');
+  $('kpiRiskSub').textContent = `מתוך תקרה $${settings.dailyCap}`;
+}
+
+// ===== GIVEBACK =====
+function renderGiveback(d) {
+  const trades = d.trades || [];
+  const withPnl = trades.map(t => ({ ...t, ...computeTradePnL(t) }));
+  const sorted = withPnl.slice().sort((a,b) => new Date(a.entry_ts) - new Date(b.entry_ts));
+  let peak = 0, cum = 0;
+  for (const t of sorted) { cum += t.pnl; if (cum > peak) peak = cum; }
+  const threshold = peak * (1 - settings.giveback/100);
+  $('givebackPeak').textContent = fmt$(peak);
+  $('givebackPeak').style.color = peak > 0 ? 'var(--profit)' : 'var(--text-muted)';
+  $('givebackThreshold').textContent = peak > 0 ? fmt$(threshold) : '—';
+}
+
+// ===== KICKOFF =====
+loadLiveData();
+// Refresh every 60 seconds
+setInterval(loadLiveData, 60000);
+</script>
+</body>
+</html>
