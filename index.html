@@ -1341,16 +1341,35 @@ function saveSettingsV2() {
 }
 
 // ===== DISCORD WEBHOOK (#17) =====
+function _cleanDiscordUrl(raw) {
+  if (!raw) return '';
+  // Strip RTL/LTR marks, zero-width chars, trailing slashes/spaces that break Discord
+  let u = raw
+    .replace(/[​-‏‪-‮⁦-⁩﻿]/g, '') // bidi + zero-width
+    .replace(/\s+/g, '')
+    .replace(/\/+$/, ''); // trailing slashes
+  // If user pasted the channel link by mistake, try to help
+  if (/\/channels\//.test(u)) return u; // leave it so validator flags it
+  return u;
+}
+
 function saveDiscordSettings() {
   const current = LS.get('dt_settings', {}) || {};
-  const url = ($('s_discordWebhook').value || '').trim();
+  const url = _cleanDiscordUrl($('s_discordWebhook').value || '');
+  $('s_discordWebhook').value = url; // write back the cleaned version
   const auto = $('s_discordAuto').checked;
-  if (url && !/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\//.test(url)) {
-    $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ ה-URL לא נראה כמו Discord webhook תקני</span>';
-    return;
+  if (url) {
+    if (/\/channels\//.test(url)) {
+      $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ זה לינק לערוץ, לא Webhook URL. ב-Discord: הגדרות ערוץ → Integrations → Webhooks → New Webhook → Copy URL</span>';
+      return;
+    }
+    if (!/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url)) {
+      $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ ה-URL לא בפורמט תקני. חייב להיות:<br><code style="font-size:10px;">https://discord.com/api/webhooks/{ID}/{TOKEN}</code></span>';
+      return;
+    }
   }
   LS.set('dt_settings', { ...current, discordWebhook: url, discordAuto: auto });
-  $('discordStatus').innerHTML = '<span style="color:var(--profit);">✓ נשמר</span>';
+  $('discordStatus').innerHTML = '<span style="color:var(--profit);">✓ נשמר · לחץ 🧪 שלח בדיקה</span>';
 }
 
 function buildDiscordSummaryPayload() {
@@ -1406,7 +1425,7 @@ function buildDiscordSummaryPayload() {
 }
 
 async function sendDiscordSummary(opts) {
-  const url = (LS.get('dt_settings',{}) || {}).discordWebhook;
+  const url = _cleanDiscordUrl((LS.get('dt_settings',{}) || {}).discordWebhook || '');
   if (!url) {
     if (!opts || opts.silent !== true) alert('⚠️ לא הוגדר Discord Webhook. עבור ל-הגדרות.');
     return { ok: false, reason: 'no_url' };
@@ -1418,27 +1437,38 @@ async function sendDiscordSummary(opts) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (r.status !== 204 && !r.ok) {
-      const err = await r.text();
-      throw new Error(`HTTP ${r.status}: ${err.slice(0,200)}`);
-    }
-    return { ok: true };
+    if (r.status === 204 || r.ok) return { ok: true };
+    const errText = await r.text();
+    let hint = '';
+    if (r.status === 405) hint = ' · 405 בד"כ אומר שה-URL לא נכון (לינק לערוץ, לא webhook)';
+    else if (r.status === 401) hint = ' · 401 = הטוקן לא תקף · ה-webhook נמחק? צור חדש';
+    else if (r.status === 404) hint = ' · 404 = ה-webhook לא קיים · נמחק? צור חדש';
+    else if (r.status === 429) hint = ' · 429 = נחסמת זמנית · המתן דקה';
+    throw new Error(`HTTP ${r.status}${hint}: ${errText.slice(0,120)}`);
   } catch (e) {
-    console.error('Discord webhook failed', e);
+    console.error('Discord webhook failed', e, 'url:', url.slice(0,60) + '...' + url.slice(-10));
     return { ok: false, reason: e.message };
   }
 }
 
 async function testDiscordWebhook() {
-  const url = ($('s_discordWebhook').value || '').trim();
+  const url = _cleanDiscordUrl($('s_discordWebhook').value || '');
+  $('s_discordWebhook').value = url;
   if (!url) { $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ הזן URL קודם</span>'; return; }
+  if (/\/channels\//.test(url)) {
+    $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ זה לינק לערוץ. צריך Webhook URL: הגדרות ערוץ → Integrations → Webhooks → New Webhook → Copy URL</span>';
+    return;
+  }
+  if (!/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(url)) {
+    $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ ה-URL לא בפורמט תקני. צריך להיות:<br><code style="font-size:10px;">https://discord.com/api/webhooks/{ID מספרי}/{TOKEN}</code></span>';
+    return;
+  }
   $('discordStatus').innerHTML = '<span style="color:var(--text-muted);">⏳ שולח בדיקה...</span>';
-  // Temporarily save so sendDiscordSummary can read
   const current = LS.get('dt_settings', {}) || {};
   LS.set('dt_settings', { ...current, discordWebhook: url });
   const res = await sendDiscordSummary({ silent: true });
   if (res.ok) $('discordStatus').innerHTML = '<span style="color:var(--profit);">✓ נשלח בהצלחה · בדוק בערוץ שלך</span>';
-  else $('discordStatus').innerHTML = `<span style="color:var(--loss);">✗ נכשל: ${res.reason}</span>`;
+  else $('discordStatus').innerHTML = `<span style="color:var(--loss);font-size:11px;">✗ נכשל: ${res.reason}</span>`;
 }
 
 function exportAllV2() {
