@@ -1658,10 +1658,6 @@ function renderTiltBanner() {
   }
 
   const t = computeTiltScore();
-  if (t.severity === 'calm') {
-    banner.style.display = 'none';
-    return;
-  }
 
   if (t.severity === 'lockout') {
     setTiltLockout(15, t.reasons);
@@ -1670,12 +1666,28 @@ function renderTiltBanner() {
   }
 
   const palette = {
-    watch:    { bg: 'rgba(6,182,212,0.08)',  border: 'var(--info)', color: 'var(--info)',  icon: '👁️', label: 'מעקב' },
-    warning:  { bg: 'rgba(245,158,11,0.1)',  border: 'var(--warn)', color: 'var(--warn)',  icon: '⚠️', label: 'אזהרה' },
-    critical: { bg: 'rgba(255,71,87,0.12)',  border: 'var(--loss)', color: 'var(--loss)',  icon: '🔴', label: 'קריטי' },
+    calm:     { bg: 'rgba(16,185,129,0.06)', border: 'var(--border)', color: 'var(--profit)', icon: '✓',  label: 'רגוע' },
+    watch:    { bg: 'rgba(6,182,212,0.08)',  border: 'var(--info)',   color: 'var(--info)',   icon: '👁️', label: 'מעקב' },
+    warning:  { bg: 'rgba(245,158,11,0.1)',  border: 'var(--warn)',   color: 'var(--warn)',   icon: '⚠️', label: 'אזהרה' },
+    critical: { bg: 'rgba(255,71,87,0.12)',  border: 'var(--loss)',   color: 'var(--loss)',   icon: '🔴', label: 'קריטי' },
   }[t.severity];
 
   banner.style.display = 'block';
+
+  if (t.severity === 'calm') {
+    // Compact pill when nothing's wrong — just proof-of-life
+    banner.innerHTML = `
+      <div style="padding:8px 14px;background:${palette.bg};border:1px solid ${palette.border};display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+        <div style="color:var(--text-muted);"><span style="color:${palette.color};font-weight:700;">${palette.icon}</span> גלאי טילט פעיל · מנטר ${_tiltTodayTrades().length} עסקאות היום · מתעדכן כל 15ש׳</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="font-family:var(--mono);font-size:11px;color:${palette.color};font-weight:700;">${palette.label} · ${t.score}/100</div>
+          <button class="btn" onclick="testTiltBanner()" title="בדיקה — רואה איך זה ייראה בטילט" style="padding:3px 10px;font-size:11px;">🧪 בדיקה</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
   banner.innerHTML = `
     <div style="padding:14px 16px;background:${palette.bg};border:1px solid ${palette.border};">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${t.reasons.length ? '8px' : '0'};">
@@ -1688,6 +1700,44 @@ function renderTiltBanner() {
       </div>
       ${t.reasons.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;">${t.reasons.map(r => `<span style="padding:3px 8px;background:var(--bg-base);border:1px solid var(--border);">${r}</span>`).join('')}</div>` : ''}
       ${t.severity === 'critical' ? `<div style="margin-top:10px;font-size:12px;color:${palette.color};font-weight:600;">⛔ חובה להפסיק. עוד עסקה אחת בכיוון הזה = נעילה אוטומטית.</div>` : ''}
+    </div>
+  `;
+}
+
+// Demo mode — shows the trader what a real tilt situation looks like
+let _tiltTestStep = 0;
+const _tiltTestScenarios = [
+  { score: 35, severity: 'warning', reasons: ['⚡ 2 עסקאות ב-10 דקות — מהיר', '🧠 ציון פסיכולוגי גבוה (7/10)'] },
+  { score: 65, severity: 'critical', reasons: ['🔴 3 הפסדים רצופים', '💥 הגדלת גודל אחרי הפסד (1→2)', '🧠 ציון פסיכולוגי גבוה (7/10)'] },
+  { score: 90, severity: 'lockout',  reasons: ['🔴 4 הפסדים רצופים', '📉 הפסד יומי קרוב לסף (-$150)', '🚫 דגל אדום מהצ׳ק-אין הפסיכולוגי'] },
+];
+function testTiltBanner() {
+  const s = _tiltTestScenarios[_tiltTestStep % _tiltTestScenarios.length];
+  _tiltTestStep++;
+  const banner = $('tiltBanner');
+  if (s.severity === 'lockout') {
+    setTiltLockout(1, s.reasons); // 1-minute test lockout
+    renderTiltBanner();
+    alert('🧪 בדיקה: הופעלה נעילה אוטומטית לדקה אחת (בטילט אמיתי זה 15 דקות).\nהנעילה תתפוגג לבד בעוד דקה.');
+    return;
+  }
+  const palette = {
+    warning:  { bg: 'rgba(245,158,11,0.1)',  border: 'var(--warn)', color: 'var(--warn)',  icon: '⚠️', label: 'אזהרה (בדיקה)' },
+    critical: { bg: 'rgba(255,71,87,0.12)',  border: 'var(--loss)', color: 'var(--loss)',  icon: '🔴', label: 'קריטי (בדיקה)' },
+  }[s.severity];
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div style="padding:14px 16px;background:${palette.bg};border:1px solid ${palette.border};">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="font-weight:700;color:${palette.color};font-size:14px;">${palette.icon} גלאי טילט · ${palette.label}</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">ציון סיכון</div>
+          <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:${palette.color};">${s.score}<span style="font-size:11px;color:var(--text-muted);">/100</span></div>
+          <button class="btn" onclick="renderTiltBanner()" style="padding:3px 10px;font-size:11px;">סיים בדיקה</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;">${s.reasons.map(r => `<span style="padding:3px 8px;background:var(--bg-base);border:1px solid var(--border);">${r}</span>`).join('')}</div>
+      <div style="margin-top:10px;font-size:12px;color:var(--text-muted);">🧪 מצב בדיקה · הצג את התרחיש הבא: לחץ שוב על 🧪</div>
     </div>
   `;
 }
