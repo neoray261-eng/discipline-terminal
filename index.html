@@ -1424,6 +1424,48 @@ function buildDiscordSummaryPayload() {
   return { username: 'Discipline Terminal', embeds: [embed] };
 }
 
+async function _postDiscord(url, payload) {
+  // Try direct POST first
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (r.status === 204 || r.ok) return { ok: true, via: 'direct' };
+    const txt = await r.text();
+    // nginx 405 HTML = request never reached Discord (ISP/corp proxy). Fall through to Worker.
+    if (r.status === 405 && /<html|nginx|Not Allowed/i.test(txt)) {
+      return { ok: false, retryViaWorker: true, reason: `direct 405 (nginx intercept) · trying Worker` };
+    }
+    let hint = '';
+    if (r.status === 405) hint = ' · ה-URL לא תואם ל-webhook אמיתי';
+    else if (r.status === 401) hint = ' · הטוקן לא תקף · ה-webhook אולי נמחק';
+    else if (r.status === 404) hint = ' · ה-webhook לא קיים';
+    else if (r.status === 429) hint = ' · rate-limit · המתן דקה';
+    return { ok: false, reason: `HTTP ${r.status}${hint}: ${txt.slice(0,100)}` };
+  } catch (e) {
+    // Network error → try Worker
+    return { ok: false, retryViaWorker: true, reason: 'network: ' + e.message };
+  }
+}
+
+async function _postDiscordViaWorker(url, payload) {
+  // Route through Cloudflare Worker to bypass ISP/proxy interception
+  try {
+    const r = await fetch('https://trading-data-proxy.neoray-finance.workers.dev/discord', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ webhook_url: url, payload }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.ok && data.ok) return { ok: true, via: 'worker' };
+    return { ok: false, reason: `worker: ${data.error || ('HTTP ' + r.status)}` };
+  } catch (e) {
+    return { ok: false, reason: 'worker unreachable: ' + e.message };
+  }
+}
+
 async function sendDiscordSummary(opts) {
   const url = _cleanDiscordUrl((LS.get('dt_settings',{}) || {}).discordWebhook || '');
   if (!url) {
@@ -1431,24 +1473,13 @@ async function sendDiscordSummary(opts) {
     return { ok: false, reason: 'no_url' };
   }
   const payload = buildDiscordSummaryPayload();
-  try {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (r.status === 204 || r.ok) return { ok: true };
-    const errText = await r.text();
-    let hint = '';
-    if (r.status === 405) hint = ' · 405 בד"כ אומר שה-URL לא נכון (לינק לערוץ, לא webhook)';
-    else if (r.status === 401) hint = ' · 401 = הטוקן לא תקף · ה-webhook נמחק? צור חדש';
-    else if (r.status === 404) hint = ' · 404 = ה-webhook לא קיים · נמחק? צור חדש';
-    else if (r.status === 429) hint = ' · 429 = נחסמת זמנית · המתן דקה';
-    throw new Error(`HTTP ${r.status}${hint}: ${errText.slice(0,120)}`);
-  } catch (e) {
-    console.error('Discord webhook failed', e, 'url:', url.slice(0,60) + '...' + url.slice(-10));
-    return { ok: false, reason: e.message };
+  let res = await _postDiscord(url, payload);
+  if (!res.ok && res.retryViaWorker) {
+    console.log('Direct POST intercepted, routing via Cloudflare Worker...');
+    res = await _postDiscordViaWorker(url, payload);
   }
+  if (!res.ok) console.error('Discord failed:', res.reason);
+  return res;
 }
 
 async function testDiscordWebhook() {
