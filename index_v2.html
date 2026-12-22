@@ -610,7 +610,15 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <section class="tab-section" data-tab="analytics">
       <div class="section-header">
         <div class="section-title">אנליטיקה · מגלה היתרון שלך</div>
+        <div style="display:flex;gap:6px;" id="analyticsFilters">
+          <button class="btn" data-arange="today">היום</button>
+          <button class="btn" data-arange="week">שבוע</button>
+          <button class="btn" data-arange="month">חודש</button>
+          <button class="btn" data-arange="ytd">YTD</button>
+          <button class="btn active" data-arange="all">הכל</button>
+        </div>
       </div>
+      <div style="font-size:11px; color:var(--text-muted); margin-bottom:10px; font-family: var(--mono);" id="analyticsRangeInfo">—</div>
 
       <div class="grid-5">
         <div class="kpi"><div class="kpi-label">סה"כ עסקאות</div><div class="kpi-value" id="aTotal">—</div></div>
@@ -1627,6 +1635,34 @@ document.querySelectorAll('#journalFilters .btn').forEach(b => {
   });
 });
 
+// Analytics filter buttons
+let _analyticsRange = 'all';
+let _lastAnalyticsData = null;
+document.querySelectorAll('#analyticsFilters .btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#analyticsFilters .btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    _analyticsRange = b.dataset.arange;
+    if (_lastAnalyticsData) renderAnalytics(_lastAnalyticsData);
+  });
+});
+
+function _filterTradesByRange(trades, range) {
+  if (range === 'all') return trades;
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  let cutoff;
+  if (range === 'today') cutoff = todayStart;
+  else if (range === 'week') cutoff = todayStart - 6 * 86400000;
+  else if (range === 'month') cutoff = todayStart - 29 * 86400000;
+  else if (range === 'ytd') cutoff = new Date(now.getFullYear(), 0, 1).getTime();
+  else return trades;
+  return trades.filter(t => {
+    const ts = t.entry_ts ? new Date(t.entry_ts).getTime() : (t.ts || 0);
+    return ts >= cutoff;
+  });
+}
+
 // ===== FETCH LIVE DATA =====
 function _syncedTradeToJournal(st) {
   const entryMs = st.entry_ts ? new Date(st.entry_ts).getTime() : Date.now();
@@ -1837,7 +1873,11 @@ function renderCopyTraderSection(d) {
 
 // ===== RENDER: ANALYTICS (aggregate over live trades) =====
 function renderAnalytics(d) {
-  const trades = d.trades || [];
+  _lastAnalyticsData = d;
+  const allTrades = d.trades || [];
+  const trades = _filterTradesByRange(allTrades, _analyticsRange);
+  const rangeLabels = { today: 'היום', week: '7 ימים אחרונים', month: '30 ימים אחרונים', ytd: 'מתחילת השנה', all: 'כל ההיסטוריה' };
+  $('analyticsRangeInfo').textContent = `טווח: ${rangeLabels[_analyticsRange]} · ${trades.length}/${allTrades.length} עסקאות`;
   // Compute P&L per trade
   const withPnl = trades.map(t => ({ ...t, ...computeTradePnL(t) }));
   const total = withPnl.length;
