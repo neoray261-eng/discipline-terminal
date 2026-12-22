@@ -530,6 +530,8 @@
 
     <div id="autoSyncStatus"></div>
 
+    <div id="copyTraderHost"></div>
+
     <h2 class="section-title">SUDS · צ'ק-אין רגשי (0-10)</h2>
     <div class="card" id="sudsCard"></div>
 
@@ -1102,6 +1104,7 @@ function renderToday() {
   renderSudsCard();
   renderTodayStats();
   renderAutoSyncStatus();
+  renderCopyTrader();
 }
 
 // ── AUTO-SYNC FROM TRADOVATE ──────────────────────────────────────────
@@ -1149,6 +1152,7 @@ function _syncedTradeToJournal(st) {
   };
 }
 
+let _lastCopyTrader = null;
 async function syncAutoTrades() {
   let d = null;
   try {
@@ -1160,6 +1164,7 @@ async function syncAutoTrades() {
     renderAutoSyncStatus();
     return;
   }
+  _lastCopyTrader = d.copy_trader || null;
   // Build an id set of what we already have to avoid O(n²) scan
   const have = new Set(state.trades.map(t => t.id));
   let added = 0;
@@ -1181,6 +1186,7 @@ async function syncAutoTrades() {
   };
   if (added > 0) save();
   renderAutoSyncStatus();
+  renderCopyTrader();
   // Only re-render the full UI if we actually added trades — avoids flicker.
   if (added > 0) {
     const active = document.querySelector('nav.tabs button.active');
@@ -1225,6 +1231,39 @@ function renderAutoSyncStatus() {
       </span>
       ${syncBtn}
     </div>
+  </div>`;
+}
+
+function renderCopyTrader() {
+  const host = $('copyTraderHost');
+  if (!host) return;
+  const ct = _lastCopyTrader;
+  if (!ct || !ct.config || !ct.config.enabled) {
+    host.innerHTML = '';
+    return;
+  }
+  const cfg = ct.config;
+  const recent = ct.recent_decisions || [];
+  const modeColor = cfg.mode === 'live' ? 'var(--bear)' : 'var(--bull)';
+  const modeIcon = cfg.mode === 'live' ? '🔴 LIVE' : '🧪 DRY RUN';
+  const rows = recent.slice().reverse().slice(0, 10).map(d => {
+    const when = d.ts ? new Date(d.ts).toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit'}) : '—';
+    const bm = d.bounded_mirror ? `<div style="color:var(--star);font-size:11px;">${d.bounded_mirror}</div>` : '';
+    return `<tr>
+      <td style="padding:6px 8px;color:var(--dim);font-size:11px;">${when}</td>
+      <td style="padding:6px 8px;"><strong>${d.action||'—'}</strong></td>
+      <td style="padding:6px 8px;color:var(--dim);font-size:11px;">→ ${(d.would_copy_to||[]).join(', ')}${bm}</td>
+    </tr>`;
+  }).join('');
+  host.innerHTML = `<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1px solid ${modeColor};">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <div style="font-weight:600;">🔁 Copy Trader <span style="color:${modeColor};font-size:12px;margin-right:8px;">${modeIcon}</span></div>
+      <div style="font-size:11px;color:var(--dim);">
+        מקור: <strong>${cfg.master_account}</strong> → מראות: ${cfg.mirror_accounts.join(', ')}
+      </div>
+    </div>
+    ${recent.length === 0 ? `<div style="color:var(--dim);font-size:12px;">אין החלטות עדיין — פתח עסקה ב-${cfg.master_account} כדי לראות קופי טריידר בפעולה.</div>` :
+      `<table style="width:100%;border-collapse:collapse;">${rows}</table>`}
   </div>`;
 }
 
