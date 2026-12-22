@@ -873,6 +873,14 @@ section { margin-bottom: 40px; padding-top: 10px; }
       <img id="shotFullImg" style="max-width:95vw;max-height:95vh;object-fit:contain;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);"/>
     </div>
 
+    <!-- Event info modal -->
+    <div id="eventInfoModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:700;overflow-y:auto;padding:30px 16px;" onclick="if(event.target===this)closeEventInfo()">
+      <div style="max-width:720px;margin:0 auto;background:var(--bg-card);border:1px solid var(--border-strong);padding:0;">
+        <div id="eventInfoHeader" style="padding:18px 22px;border-bottom:1px solid var(--border-strong);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;"></div>
+        <div id="eventInfoBody" style="padding:20px 22px;"></div>
+      </div>
+    </div>
+
     <!-- ========================================= -->
     <!-- טאב: הגדרות -->
     <!-- ========================================= -->
@@ -2453,6 +2461,294 @@ const TIER_META = {
   4: { label: 'נמוך',  icon: '⚪', color: '#6B7280', bg: 'transparent',            border: 'var(--border)' },
 };
 
+// ===== EVENT KNOWLEDGE BASE (Hebrew) =====
+// For each tier-1/tier-2 event: what it is, what drives the market, MNQ playbook
+const EVENT_INFO = {
+  'Non-Farm Payrolls': {
+    what: 'דוח התעסוקה החודשי (NFP). מספר משרות חדשות שנפתחו במגזר הלא-חקלאי בארה״ב בחודש האחרון.',
+    frequency: 'יום שישי הראשון של כל חודש, 15:30 שעון ישראל.',
+    moves: 'הדוח הכי משפיע על הדולר ועל נאסד״ק. מספר חזק מהצפי = שוק עבודה חם = פד שומר ריבית גבוהה = נאסד״ק יורד. מספר חלש = ציפיות להורדת ריבית = נאסד״ק עולה.',
+    playbook: 'אל תסחור 10 דקות לפני ו-15 דקות אחרי. התזוזה הראשונה בדר״כ מטעה (whipsaw). חכה לנר סגירה ראשון של 5 דקות אחרי הפרסום. הסתכל גם על Unemployment Rate ו-Average Hourly Earnings — שלושתם יחד.',
+    caveat: 'ברמות מסוימות (מעל 300K או מתחת ל-50K) התגובה קיצונית. בטווח 150K-250K בדר״כ in-line.',
+  },
+  'CPI m/m': {
+    what: 'מדד המחירים לצרכן חודשי. שינוי באחוזים במחירי סל הקניות של הצרכן האמריקאי.',
+    frequency: 'אמצע כל חודש, 15:30 שעון ישראל.',
+    moves: 'המדד שמכתיב את כל מדיניות הפד. CPI חם מהצפי = אינפלציה עקשנית = פד נץ = נאסד״ק יורד חזק. CPI קר = שוק מתמחר הורדות ריבית = נאסד״ק מזנק.',
+    playbook: 'התזוזה המיידית בנאסד״ק יכולה להיות 1%-3% בדקה הראשונה. סיכון קיצוני, פרמיה קיצונית. אם חייב לסחור — חכה 15 דקות לפחות, סחור עם המגמה שנקבעה בנר 15 דקות הראשון.',
+    caveat: 'סטייה של 0.1% מהצפי כבר מזיזה שווקים. הסתכל גם על Core CPI (בלי מזון ואנרגיה) — זה המספר שהפד באמת מסתכל עליו.',
+  },
+  'Core CPI m/m': {
+    what: 'ה-CPI בלי מזון ואנרגיה. המדד האינפלציוני ה״נקי״ שהפד הכי מסתכל עליו.',
+    frequency: 'אמצע כל חודש יחד עם CPI רגיל, 15:30 שעון ישראל.',
+    moves: 'יותר יציב מ-CPI הכללי, לכן הפתעות כאן נחשבות אמינות יותר. חם מהצפי = Hawkish Fed = נאסד״ק יורד. קר = Dovish = נאסד״ק עולה.',
+    playbook: 'באותה שעה כמו CPI הרגיל — שני המספרים משתחררים יחד. השוק מסתכל איזה מהם סטה יותר מהצפי. אם שניהם באותו כיוון = תנועה ברורה. אם מתנגשים = רעש גבוה, קשה לסחור.',
+  },
+  'FOMC Press Conference': {
+    what: 'מסיבת העיתונאים של יו״ר הפד (פאוול) אחרי החלטת ריבית. כאן נחשפים ה״פורוורד גיידנס״ וה״נקודות״ (dot plot).',
+    frequency: '8 פעמים בשנה, 21:30 שעון ישראל (אחרי החלטת הריבית ב-21:00).',
+    moves: 'כל מילה של פאוול מזיזה מיליארדים. טון נץ (hawkish) = נאסד״ק קורס. טון יוני (dovish) = נאסד״ק מזנק. ציטוטי קוד: ״patient״, ״data dependent״, ״higher for longer״ = זהירות.',
+    playbook: 'התקופה הכי תנודתית בחודש. נעילת כניסה מוחלטת מ-20:45 עד 22:30. אפילו אחרי הפרסום — נאסד״ק יכול להתהפך 3 פעמים תוך 20 דקות. אם כבר סוחרים, רק אחרי שהשוק מתייצב — לפחות שעה אחרי.',
+    caveat: 'ה-Statement יוצא ב-21:00, המסיבת עיתונאים מתחילה ב-21:30 ונמשכת כשעה. שתי תקופות שונות של סערה.',
+  },
+  'FOMC Statement': {
+    what: 'ההצהרה הרשמית של ועדת השוק הפתוח של הפד — החלטת הריבית והטקסט המלווה.',
+    frequency: '8 פעמים בשנה, 21:00 שעון ישראל.',
+    moves: 'שינוי בריבית מוכר מראש בדר״כ. מה שמזיז את השוק זה הטקסט — האם נוספה/הוסרה מילת מפתח, האם יש רמז להורדות/העלאות עתידיות.',
+    playbook: 'התגובה הראשונית לרוב מטעה. ב-21:30 פאוול מדבר ויכול להפוך הכל. אל תסחור בין 21:00 ל-22:30.',
+  },
+  'Federal Funds Rate': {
+    what: 'ריבית הפד — עלות הכסף הקצרה בארה״ב. ההחלטה הכי חשובה בעולם הפיננסי.',
+    frequency: '8 פעמים בשנה, 21:00 שעון ישראל, יחד עם FOMC Statement.',
+    moves: 'הורדת ריבית = נאסד״ק מזנק. העלאה = נאסד״ק יורד. שמירה על הריבית — תלוי בציפיות שהיו לפני.',
+    playbook: 'ראה FOMC Statement — אותה שעה, אותה דינמיקה.',
+  },
+  'Fed Chair Powell Speaks': {
+    what: 'נאום של יו״ר הפד ג׳רום פאוול, בדר״כ בפני הקונגרס, ועידה כלכלית, או מסיבת עיתונאים.',
+    frequency: 'כמה פעמים בחודש, שעות משתנות.',
+    moves: 'כל מילה נספרת. אפילו ניואנס קטן בטון יכול לזעזע את נאסד״ק 1%+. השוק מחפש רמזים על הצעד הבא של הפד.',
+    playbook: 'אם זה נאום מתוזמן על נושא כלכלי — נעל כניסה ±15 דק׳. אם זה נאום ב-Q&A — הסיכון גבוה יותר כי התשובות ספונטניות. אל תסחור במהלך הנאום.',
+  },
+  'Unemployment Rate': {
+    what: 'שיעור האבטלה בארה״ב. יוצא יחד עם NFP.',
+    frequency: 'יום שישי הראשון של כל חודש יחד עם NFP, 15:30 שעון ישראל.',
+    moves: 'אבטלה עולה = שוק עבודה מתקרר = פד יוני יותר = נאסד״ק עולה. אבטלה יורדת = הפוך.',
+    playbook: 'בא באותה שעה כמו NFP — אל תסחור בחלון. השוק שוקל את שניהם יחד לרוב NFP מוביל, אבל אם NFP in-line ואבטלה מפתיעה — האבטלה תזיז.',
+  },
+  'Core PCE Price Index m/m': {
+    what: 'מדד האינפלציה המועדף על הפד. יותר רחב מ-CPI (כולל גם מה שעסקים מוציאים על הצרכן, לא רק מה שהצרכן מוציא).',
+    frequency: 'סוף חודש, 15:30 שעון ישראל.',
+    moves: 'כמו CPI בעוצמה אבל השוק כבר מתמחר אותו חלקית מתוך ה-CPI שיצא שבועיים קודם. הפתעה כאן = הרבה יותר דרמטית.',
+    playbook: 'אל תסחור ±10 דקות סביב הפרסום. התגובה פחות חדה מ-CPI אבל יותר ״נקייה״ — פחות היפוכים.',
+  },
+  'ADP Non-Farm Employment Change': {
+    what: 'דוח התעסוקה של חברת ADP (חברת שכר פרטית). ״טעימה מוקדמת״ ל-NFP שיוצא יומיים אחריו.',
+    frequency: 'יום רביעי שלפני NFP, 15:15 שעון ישראל.',
+    moves: 'משפיע בינוני. השוק מתייחס אליו כאינדיקטור ל-NFP אבל הקורלציה חלשה. תנועה בנאסד״ק בדר״כ חצי מה-NFP.',
+    playbook: 'תזוזה של 15-30 נקודות בנאסד״ק סביר. חלון סיכון של 5-10 דקות. אפשר לסחור אחרי 15 דקות, המגמה בדר״כ ברורה.',
+  },
+  'PPI m/m': {
+    what: 'מדד מחירי היצרן — אינפלציה בצד היצרנים לפני שזה מגיע לצרכן.',
+    frequency: 'אמצע חודש, יום לפני CPI, 15:30 שעון ישראל.',
+    moves: 'אינדיקטור מוקדם ל-CPI. חם מהצפי = חשש שגם CPI יהיה חם = נאסד״ק יורד מעט.',
+    playbook: 'תגובה בינונית. חלון סיכון 5 דקות. פחות דרמטי מ-CPI אבל יכול לקבוע את הטון לקראתו.',
+  },
+  'Retail Sales m/m': {
+    what: 'מכירות קמעונאיות — שינוי חודשי במכירות בחנויות ובאינטרנט בארה״ב. מדד לצריכה הפרטית.',
+    frequency: 'אמצע חודש, 15:30 שעון ישראל.',
+    moves: 'חזק מהצפי = צרכן אמריקאי חזק = צמיחה = נאסד״ק מגיב בצורה מעורבת (טוב לכלכלה אבל עלול להאריך ריבית גבוהה).',
+    playbook: 'תגובה בינונית, חלון 5 דקות. Core Retail (בלי רכב) חשוב באותה מידה. הסתכל על שניהם.',
+  },
+  'ISM Manufacturing PMI': {
+    what: 'מדד הייצור של ISM — סקר רכש מנהלים בתעשייה. 50 = גבול הצמיחה. מעל 50 = התרחבות. מתחת = התכווצות.',
+    frequency: 'היום הראשון של כל חודש, 17:00 שעון ישראל.',
+    moves: 'אינדיקטור מוביל לכלכלה. מתחת ל-47 = אזהרת מיתון = נאסד״ק יורד. מעל 55 = חום יתר. 48-52 = שקט.',
+    playbook: 'תגובה בינונית בנאסד״ק. ESH (מדד הייצור) קורלציה חלשה עם הטכנולוגיה בדר״כ.',
+  },
+  'ISM Services PMI': {
+    what: 'מדד השירותים של ISM. חשוב יותר מ-Manufacturing כי השירותים הם 80% מהכלכלה האמריקאית.',
+    frequency: 'היום השלישי של כל חודש, 17:00 שעון ישראל.',
+    moves: 'מתחת ל-48 = דאגה אמיתית = נאסד״ק יורד. מעל 55 = כלכלה חזקה אבל גם אינפלציוני.',
+    playbook: 'תגובה בינונית-גבוהה. חלון 5 דקות. חזק יותר מה-Manufacturing.',
+  },
+  'Unemployment Claims': {
+    what: 'מספר האמריקאים שהגישו בקשה לדמי אבטלה בפעם הראשונה בשבוע האחרון.',
+    frequency: 'כל יום חמישי, 15:30 שעון ישראל.',
+    moves: 'מתחת ל-220K = שוק עבודה חם = הגיוני שהפד יישאר הדוק. מעל 260K = סימן לקירור שוק העבודה.',
+    playbook: 'תגובה קטנה בדר״כ, אלא אם המספר קיצוני. יוצא כל שבוע אז השוק רגיל אליו. חלון סיכון 3-5 דקות.',
+  },
+  'JOLTS Job Openings': {
+    what: 'מספר המשרות הפתוחות בארה״ב — מה שמעסיקים מחפשים אבל לא מצאו עדיין. אינדיקטור לביקוש לעובדים.',
+    frequency: 'אמצע חודש (נתון מהחודש שעבר), 17:00 שעון ישראל.',
+    moves: 'הרבה משרות = שוק עבודה חם = פד נץ. פחות משרות = קירור = פד יוני.',
+    playbook: 'תגובה בינונית. פאוול מצטט אותו לעיתים. חלון 5 דקות.',
+  },
+  'Consumer Confidence': {
+    what: 'מדד אמון הצרכנים — האם האמריקאים אופטימיים או פסימיים לגבי המצב הכלכלי.',
+    frequency: 'סוף חודש, 17:00 שעון ישראל.',
+    moves: 'אמון נמוך = צרכן יחסוך = צמיחה תחלש = נאסד״ק יורד.',
+    playbook: 'תגובה בינונית. חלון 5 דקות.',
+  },
+  'Advance GDP q/q': {
+    what: 'הערכה ראשונה של התמ״ג האמריקאי הרבעוני. הפרסום הכי מוקדם ולכן הכי משפיע מבין שלושת הפרסומים (Advance / Prelim / Final).',
+    frequency: 'סוף רבעון, 15:30 שעון ישראל.',
+    moves: 'מעל הצפי = צמיחה חזקה = הפד יישאר הדוק = נאסד״ק מעורב. מתחת לצפי = חשש מיתון = תלוי אם השוק חושב שזה יוריד את הריבית.',
+    playbook: 'תגובה בינונית-גבוהה. חלון 10 דקות. ה-GDP הסופי כבר ידוע בגדול, הפתעות באות בפרטים הקטנים.',
+  },
+  'Average Hourly Earnings m/m': {
+    what: 'שינוי בשכר השעתי הממוצע. אינדיקטור לאינפלציית שכר.',
+    frequency: 'יוצא עם NFP ו-Unemployment Rate, יום שישי הראשון של חודש, 15:30 שעון ישראל.',
+    moves: 'עליות שכר מעל הצפי = אינפלציה עתידית = פד נץ = נאסד״ק יורד.',
+    playbook: 'באותה שעה כמו NFP. אל תסחור בחלון. הנתון הזה לפעמים הוא ה״סוכן האמיתי״ שמכתיב את התגובה אחרי NFP.',
+  },
+  'FOMC Meeting Minutes': {
+    what: 'הפרוטוקולים המלאים של הישיבה האחרונה של הפד, 3 שבועות אחרי ההחלטה.',
+    frequency: '8 פעמים בשנה, 21:00 שעון ישראל.',
+    moves: 'חושף מחלוקות בין חברי הפד, פרטים שלא נאמרו במסיבת העיתונאים. יכול להפתיע לכיוון שני.',
+    playbook: 'תגובה בינונית-גבוהה. אל תסחור ±15 דק׳. לפעמים התגובה מגיעה בשלבים כשהשוק קורא את הטקסט לאט.',
+  },
+};
+// Partial-match fallback for unknown events: pick base behaviour from title keywords
+function getEventInfo(event) {
+  if (EVENT_INFO[event.title]) return EVENT_INFO[event.title];
+  for (const [k, v] of Object.entries(EVENT_INFO)) {
+    if (event.title.startsWith(k)) return v;
+  }
+  return null;
+}
+
+// ===== AI-STYLE TACTICAL ANALYSIS =====
+// Compares forecast vs previous, wraps with tier context to generate a plain-Hebrew verdict
+function parseNum(s) {
+  if (s === null || s === undefined || s === '') return null;
+  const m = String(s).replace(/[%$,KMB]/g, '').match(/-?\d+\.?\d*/);
+  return m ? parseFloat(m[0]) : null;
+}
+function analyzeEvent(event) {
+  const tier = getRiskTier(event);
+  const fcst = parseNum(event.forecast);
+  const prev = parseNum(event.previous);
+  const title = event.title;
+  const isUSD = event.country === 'USD';
+
+  let direction = null; // 'hotter' | 'colder' | 'inline' | null
+  if (fcst !== null && prev !== null) {
+    const diff = fcst - prev;
+    const magnitude = Math.abs(prev) > 0.01 ? Math.abs(diff / prev) : Math.abs(diff);
+    if (magnitude < 0.05) direction = 'inline';
+    else if (diff > 0) direction = 'hotter';
+    else direction = 'colder';
+  }
+
+  // Event families — same market reaction logic
+  const inflationary = /CPI|PCE|PPI|Inflation|Price Index/i.test(title);
+  const employment = /Payroll|Employment|Unemployment|Jobless|Claims|JOLTS|Hourly/i.test(title);
+  const sentiment = /Confidence|Sentiment|PMI|ISM/i.test(title);
+  const growth = /GDP|Retail Sales|Industrial/i.test(title);
+  const fed = /FOMC|Fed|Powell|Federal Funds/i.test(title);
+
+  const parts = [];
+
+  // --- Base scenario summary ---
+  if (fed) {
+    parts.push({ icon: '🎯', title: 'תרחיש בסיס', text: 'אירוע פד — התגובה נקבעת לא לפי נתון אלא לפי מילים. אין צפי מספרי אמיתי, רק ציפיות לטון. קשה לחזות, קל מאוד להתבלבל.' });
+  } else if (direction === 'hotter' && inflationary) {
+    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `הצפי ${event.forecast || '—'} גבוה מהקודם ${event.previous || '—'}. חריגה למעלה מהצפי = אינפלציה עקשנית = שוק מתמחר פחות הורדות ריבית = <strong style="color:var(--loss);">נאסד״ק יורד</strong>. סביר: 50-150 נקודות למטה בנאסד״ק ב-15 דקות הראשונות.` });
+    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `הפתעה חיובית. השוק יתמחר הורדת ריבית מוקדמת יותר = <strong style="color:var(--profit);">נאסד״ק עולה</strong>. סביר: 80-200 נקודות למעלה.` });
+  } else if (direction === 'colder' && inflationary) {
+    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `הצפי ${event.forecast || '—'} נמוך מהקודם ${event.previous || '—'} — השוק מצפה להתמתנות. אם המספר יוצא עוד יותר נמוך = <strong style="color:var(--profit);">נאסד״ק עולה חזק</strong>. סביר: 100-200 נקודות למעלה.` });
+    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `אכזבה מההקלה הצפויה = חזרה לתרחיש Hawkish = <strong style="color:var(--loss);">נאסד״ק יורד</strong>. סביר: 80-150 נקודות למטה.` });
+  } else if (direction === 'hotter' && employment) {
+    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `שוק עבודה חזק יותר מהצפוי = פד שומר ריבית = <strong style="color:var(--loss);">נאסד״ק יורד</strong>. (בתקופות של ציפיות להורדת ריבית, שוק עבודה חזק הוא רע לטכנולוגיה).` });
+    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `קירור בשוק העבודה = ציפיות להורדת ריבית = <strong style="color:var(--profit);">נאסד״ק עולה</strong>.` });
+  } else if (direction === 'colder' && employment) {
+    parts.push({ icon: '📉', title: 'אם יהיה מתחת לצפי', text: `שוק עבודה מתקרר כצפוי. אם המספר עוד יותר חלש = חשש מיתון, אבל גם ציפיות להורדת ריבית. <strong>תגובה מעורבת</strong> — תלוי כמה חלש.` });
+    parts.push({ icon: '📈', title: 'אם יעלה מהצפי', text: `הפתעה — שוק העבודה עדיין חם. <strong style="color:var(--loss);">נאסד״ק יורד</strong>.` });
+  } else if (sentiment || growth) {
+    parts.push({ icon: '📊', title: 'תרחיש עיקרי', text: `אירוע סנטימנט/צמיחה. התגובה תלויה בהקשר: בשלב של ציפיות להורדת ריבית, נתון חלש לעיתים טוב לנאסד״ק. בשלב של חששות מיתון, נתון חלש רע. הסתכל על הקונטקסט של היום.` });
+  } else {
+    parts.push({ icon: '📊', title: 'תרחיש', text: `צפי: ${event.forecast || 'לא זמין'} · קודם: ${event.previous || 'לא זמין'}. בלי צפי ברור קשה לחזות תגובה — חכה לסגירת הנר הראשון אחרי הפרסום.` });
+  }
+
+  // --- Risk / playbook per tier ---
+  if (tier === 1) {
+    parts.push({ icon: '🚫', title: 'פלייבוק', text: '<strong>אל תסחור בחלון.</strong> נעילת כניסה אוטומטית ±5 דק׳. חכה לנר סגירה של 15 דקות אחרי הפרסום לפני כל כניסה. 70% מהתזוזה הראשונה מתהפכת ב-30 דקות הראשונות.' });
+  } else if (tier === 2) {
+    parts.push({ icon: '⚠️', title: 'פלייבוק', text: 'אל תיכנס 5 דקות לפני ו-5 דקות אחרי. התזוזה בדר״כ חלקית — 30-80 נקודות בנאסד״ק. אם כבר נכנסת — העבר סטופ ל-break-even לפני הפרסום.' });
+  } else {
+    parts.push({ icon: '🟡', title: 'פלייבוק', text: 'תגובה בינונית, בדר״כ מתכנסת תוך 5-10 דקות. ניתן לסחור בזהירות — שים סטופ רחב יותר מהרגיל.' });
+  }
+
+  // --- Context note if USD only ---
+  if (!isUSD) {
+    parts.push({ icon: '🌍', title: 'הערה', text: 'אירוע לא-דולרי. ההשפעה על נאסד״ק קטנה לרוב. ההשפעה העיקרית על המט״ח הרלוונטי (EUR, GBP, JPY).' });
+  }
+
+  return parts;
+}
+
+function showEventInfo(eventIdx) {
+  const e = _newsData[eventIdx];
+  if (!e) return;
+  const tier = getRiskTier(e);
+  const tm = TIER_META[tier];
+  const info = getEventInfo(e);
+  const analysis = analyzeEvent(e);
+  const d = new Date(e.date);
+  const when = d.toLocaleString('he-IL',{weekday:'long', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+
+  $('eventInfoHeader').innerHTML = `
+    <div style="flex:1;">
+      <div style="font-size:18px;font-weight:700;margin-bottom:4px;">${translateNewsTitle(e.title)}</div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">${translateCountry(e.country)} · ${when}</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span style="font-family:var(--mono);font-size:11px;padding:4px 10px;background:${tm.bg};color:${tm.color};border:1px solid ${tm.color};font-weight:700;">${tm.icon} ${tm.label}</span>
+      <button class="btn" onclick="closeEventInfo()" style="padding:4px 10px;">×</button>
+    </div>
+  `;
+
+  const kpiRow = `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px;">
+      <div style="padding:10px;background:var(--bg-base);border:1px solid var(--border);">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-bottom:4px;">תחזית</div>
+        <div style="font-family:var(--mono);font-size:16px;font-weight:700;color:var(--accent);">${e.forecast || '—'}</div>
+      </div>
+      <div style="padding:10px;background:var(--bg-base);border:1px solid var(--border);">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-bottom:4px;">קודם</div>
+        <div style="font-family:var(--mono);font-size:16px;font-weight:700;">${e.previous || '—'}</div>
+      </div>
+      <div style="padding:10px;background:var(--bg-base);border:1px solid var(--border);">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-bottom:4px;">בפועל</div>
+        <div style="font-family:var(--mono);font-size:16px;font-weight:700;color:${e.actual ? 'var(--text)' : 'var(--text-muted)'};">${e.actual || 'טרם פורסם'}</div>
+      </div>
+    </div>
+  `;
+
+  let infoBlock = '';
+  if (info) {
+    infoBlock = `
+      <div style="margin-bottom:18px;padding:14px;background:var(--bg-base);border:1px solid var(--border);">
+        <div style="font-size:13px;font-weight:700;margin-bottom:10px;color:var(--accent);">📖 מה הדוח הזה בתכלס?</div>
+        <div style="font-size:13px;line-height:1.7;margin-bottom:10px;">${info.what}</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-bottom:8px;"><strong>תדירות:</strong> ${info.frequency}</div>
+        <div style="font-size:13px;line-height:1.7;margin-bottom:10px;"><strong style="color:var(--accent);">מה מזיז את השוק:</strong> ${info.moves}</div>
+        <div style="font-size:13px;line-height:1.7;"><strong style="color:var(--loss);">פלייבוק נאסד״ק:</strong> ${info.playbook}</div>
+        ${info.caveat ? `<div style="margin-top:10px;padding:8px 10px;background:rgba(245,158,11,0.08);border-right:3px solid var(--warn);font-size:12px;line-height:1.6;"><strong>⚠️ שים לב:</strong> ${info.caveat}</div>` : ''}
+      </div>
+    `;
+  } else {
+    infoBlock = `
+      <div style="margin-bottom:18px;padding:14px;background:var(--bg-base);border:1px solid var(--border);">
+        <div style="font-size:13px;font-weight:700;margin-bottom:8px;color:var(--text-muted);">📖 אירוע לא במסד הידע</div>
+        <div style="font-size:12px;color:var(--text-muted);line-height:1.6;">אירוע זה לא מופיע במסד הידע המפורט שלנו. ההמלצה הכללית: דרגת הסיכון היא <strong style="color:${tm.color};">${tm.label}</strong>, פעל לפי הפלייבוק למטה.</div>
+      </div>
+    `;
+  }
+
+  const analysisBlock = `
+    <div style="padding:14px;background:linear-gradient(135deg, rgba(255,140,0,0.06), rgba(255,140,0,0.02));border:1px solid var(--accent);">
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px;color:var(--accent);">🧠 ניתוח טקטי · מה זה אומר עכשיו?</div>
+      ${analysis.map(p => `
+        <div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed var(--border);">
+          <div style="display:flex;gap:8px;align-items:flex-start;">
+            <span style="font-size:18px;">${p.icon}</span>
+            <div style="flex:1;">
+              <div style="font-size:12px;font-weight:700;margin-bottom:4px;">${p.title}</div>
+              <div style="font-size:12px;line-height:1.6;color:var(--text-muted);">${p.text}</div>
+            </div>
+          </div>
+        </div>
+      `).join('').replace(/border-bottom:1px dashed var\(--border\);(?=[^<]*<\/div><\/div>$)/, '')}
+      <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);text-align:center;margin-top:8px;opacity:0.6;">ניתוח אוטומטי · לא ייעוץ השקעות · קח באחריותך</div>
+    </div>
+  `;
+
+  $('eventInfoBody').innerHTML = kpiRow + infoBlock + analysisBlock;
+  $('eventInfoModal').style.display = 'block';
+}
+function closeEventInfo() { $('eventInfoModal').style.display = 'none'; }
+
 // ===== DESKTOP NOTIFICATIONS =====
 function getNotifState() {
   if (!('Notification' in window)) return 'unsupported';
@@ -2614,10 +2910,14 @@ function renderNewsTab() {
     const when = mins < 60 ? `בעוד ${mins} דק'` : mins < 1440 ? `בעוד ${Math.round(mins/60)} שעות` : `בעוד ${Math.round(mins/1440)} ימים`;
     const nextTier = getRiskTier(next);
     const ntm = TIER_META[nextTier];
+    const nextIdx = _newsData.indexOf(next);
     $('newsNextEvent').innerHTML = `<div class="card-title"><span>האירוע הבא</span><span style="font-family:var(--mono); font-size:11px; padding:3px 8px; background:${ntm.bg}; color:${ntm.color}; border:1px solid ${ntm.color}; font-weight:700;">${ntm.icon} ${ntm.label}</span></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div>
-          <div style="font-size:16px;font-weight:600;margin-bottom:4px;">${translateNewsTitle(next.title)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">
+            <div style="font-size:16px;font-weight:600;">${translateNewsTitle(next.title)}</div>
+            <button onclick="showEventInfo(${nextIdx})" title="ניתוח מלא של הדוח" style="width:26px;height:26px;border-radius:50%;background:var(--bg-base);border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:13px;cursor:pointer;" onmouseover="this.style.background='var(--accent)';this.style.color='#000';" onmouseout="this.style.background='var(--bg-base)';this.style.color='var(--accent)';">?</button>
+          </div>
           <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${translateCountry(next.country)} · ${new Date(next.date).toLocaleString('he-IL',{weekday:'long', hour:'2-digit', minute:'2-digit'})}</div>
         </div>
         <div style="text-align:left;">
@@ -2641,6 +2941,7 @@ function renderNewsTab() {
     const isActive = Math.abs(t - now) < 5*60*1000;
     const tier = getRiskTier(e);
     const tm = TIER_META[tier];
+    const origIdx = _newsData.indexOf(e);
     const bg = isActive ? 'background:rgba(255,71,87,0.08);' : (tier === 1 ? `background:${tm.bg};` : '');
     return `<div style="display:flex;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);align-items:center;${bg}${isPast?'opacity:0.5;':''}">
       <div style="font-family:var(--mono); color:var(--text-muted); min-width:50px; font-size:12px;">${d.toTimeString().slice(0,5)}</div>
@@ -2650,6 +2951,7 @@ function renderNewsTab() {
       <div style="flex:1;">${isActive?'<strong>':''}${translateNewsTitle(e.title)}${isActive?' · פעיל כעת</strong>':''}</div>
       <div style="font-family:var(--mono); font-size:10px; min-width:70px; text-align:center; padding:3px 8px; background:${tm.bg}; color:${tm.color}; border:1px solid ${tm.color}; font-weight:700;">${tm.icon} ${tm.label}</div>
       <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left; min-width:180px;">${e.forecast ? `תחזית: ${e.forecast} · קודם: ${e.previous||'—'}` : (e.previous ? `קודם: ${e.previous}` : '—')}</div>
+      <button onclick="showEventInfo(${origIdx})" title="מה הדוח הזה? ניתוח מלא" style="width:28px;height:28px;border-radius:50%;background:var(--bg-base);border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:14px;cursor:pointer;flex-shrink:0;transition:all 0.15s;" onmouseover="this.style.background='var(--accent)';this.style.color='#000';" onmouseout="this.style.background='var(--bg-base)';this.style.color='var(--accent)';">?</button>
     </div>`;
   }).join('');
 }
