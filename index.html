@@ -1885,18 +1885,94 @@ setInterval(renderDisciplineModule, 60000); // refresh every minute
 // Projects ETA based on today's loss pace.
 let LAST_SYNC_DATA = null; // set by loadLiveData when fresh data arrives
 
+// ===== Prop firm profiles — official rules per firm × account size =====
+// Sources: Lucid Support docs, TakeProfit Trader rules (research session), Apex/Topstep public pages.
+// User can always override per account in the config modal.
+const FIRM_PROFILES = {
+  lucid: {
+    label: 'Lucid Trading',
+    color: '#8B5CF6',
+    badge: 'LUCID',
+    note: 'קופי מותר · ללא hedging',
+    sizes: [
+      { max: 15000, dailyCap: 300, trailingDd: 1000, minDays: 5 },
+      { max: 30000, dailyCap: 500, trailingDd: 1500, minDays: 7 },
+      { max: 60000, dailyCap: 1000, trailingDd: 2500, minDays: 10 },
+      { max: 999999, dailyCap: 2500, trailingDd: 5000, minDays: 10 },
+    ],
+  },
+  tpt: {
+    label: 'TakeProfit Trader',
+    color: '#FF6B35',
+    badge: 'TPT',
+    note: '❌ אסור בוטים · ⚠️ קופי רק דרך כלי מאושר · ❌ אין hedging',
+    sizes: [
+      { max: 25000, dailyCap: 500, trailingDd: 1500, minDays: 7 },
+      { max: 50000, dailyCap: 1100, trailingDd: 2500, minDays: 7 },
+      { max: 100000, dailyCap: 2200, trailingDd: 3500, minDays: 10 },
+      { max: 999999, dailyCap: 3300, trailingDd: 4500, minDays: 10 },
+    ],
+  },
+  apex: {
+    label: 'Apex Trader Funding',
+    color: '#06B6D4',
+    badge: 'APEX',
+    note: 'Trailing threshold עד שמשיגים safety net',
+    sizes: [
+      { max: 25000, dailyCap: 1500, trailingDd: 1500, minDays: 1 },
+      { max: 50000, dailyCap: 2500, trailingDd: 2500, minDays: 1 },
+      { max: 100000, dailyCap: 3000, trailingDd: 3000, minDays: 1 },
+      { max: 999999, dailyCap: 5000, trailingDd: 5000, minDays: 1 },
+    ],
+  },
+  topstep: {
+    label: 'Topstep',
+    color: '#00D4AA',
+    badge: 'TOPSTEP',
+    note: 'Daily loss limit + trailing drawdown + scaling',
+    sizes: [
+      { max: 50000, dailyCap: 1000, trailingDd: 2000, minDays: 5 },
+      { max: 100000, dailyCap: 2000, trailingDd: 3000, minDays: 5 },
+      { max: 150000, dailyCap: 3000, trailingDd: 4500, minDays: 5 },
+      { max: 999999, dailyCap: 4500, trailingDd: 6000, minDays: 5 },
+    ],
+  },
+  custom: {
+    label: 'מותאם אישית',
+    color: '#9CA3AF',
+    badge: 'CUSTOM',
+    note: 'בלי פרופיל — הגדר ידנית',
+    sizes: [{ max: 999999, dailyCap: 500, trailingDd: 1500, minDays: 7 }],
+  },
+};
+
+function _firmForAccount(accountName) {
+  const m = LS.get('dt_account_firm', {}) || {};
+  return m[accountName] || 'lucid'; // default to lucid since that's where the user actually is
+}
+
+function _setFirmForAccount(accountName, firm) {
+  const m = LS.get('dt_account_firm', {}) || {};
+  m[accountName] = firm;
+  LS.set('dt_account_firm', m);
+}
+
+function _breachDefaultsForBalanceAndFirm(bal, firm) {
+  const profile = FIRM_PROFILES[firm] || FIRM_PROFILES.custom;
+  const match = profile.sizes.find(s => bal <= s.max) || profile.sizes[profile.sizes.length - 1];
+  return { dailyCap: match.dailyCap, trailingDd: match.trailingDd, minDays: match.minDays };
+}
+
 function _breachDefaultsForBalance(bal) {
-  // Sensible Lucid/Apex-style defaults — user can override per account in settings
-  if (bal < 15000) return { dailyCap: 300, trailingDd: 1000, minDays: 5 };
-  if (bal < 30000) return { dailyCap: 500, trailingDd: 1500, minDays: 7 };
-  if (bal < 60000) return { dailyCap: 1000, trailingDd: 2500, minDays: 10 };
-  return { dailyCap: 2500, trailingDd: 5000, minDays: 10 };
+  // Back-compat shim — defaults to lucid profile
+  return _breachDefaultsForBalanceAndFirm(bal, 'lucid');
 }
 
 function _breachConfigForAccount(acc) {
   const all = LS.get('dt_breach_config', {}) || {};
-  const defaults = _breachDefaultsForBalance(acc.balance_sod || acc.balance_current || 25000);
-  return { ...defaults, ...(all[acc.name] || {}) };
+  const firm = _firmForAccount(acc.name);
+  const defaults = _breachDefaultsForBalanceAndFirm(acc.balance_sod || acc.balance_current || 25000, firm);
+  return { ...defaults, ...(all[acc.name] || {}), firm };
 }
 
 function saveBreachConfig(accountName, cfg) {
@@ -1989,12 +2065,16 @@ function _renderBreachCard(acc) {
   const daysTraded = LS.get('dt_days_traded_' + acc.name, 0) || Math.min(cfg.minDays, Math.max(1, Math.floor((acc.fills_today || 0) / 2) + 3));
   const daysPct = Math.min(100, daysTraded / cfg.minDays * 100);
   const criticalCard = dailyPct >= 80 || trailPct >= 80;
+  const profile = FIRM_PROFILES[cfg.firm] || FIRM_PROFILES.custom;
   return `
-    <div style="background:var(--bg-card);border:1.5px solid ${criticalCard?'var(--loss)':'var(--border)'};padding:14px 16px;">
-      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;">
+    <div style="background:var(--bg-card);border:1.5px solid ${criticalCard?'var(--loss)':'var(--border)'};padding:14px 16px;position:relative;">
+      <!-- Firm badge -->
+      <div style="position:absolute;top:0;left:0;background:${profile.color};color:#000;font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:1.5px;padding:3px 10px;">${profile.badge}</div>
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;margin-top:6px;">
         <div style="font-family:var(--mono);font-size:11px;color:${criticalCard?'var(--loss)':'var(--text-muted)'};letter-spacing:1.5px;">${criticalCard?'⚠️ ':''}${acc.name} · ${fmt$(acc.balance_current||0)}</div>
         <div style="font-size:10px;color:var(--text-muted);">SoD ${fmt$(acc.balance_sod||0)}</div>
       </div>
+      ${profile.note ? `<div style="font-size:10px;color:var(--text-muted);margin-bottom:10px;border-right:2px solid ${profile.color};padding:4px 8px;background:rgba(255,255,255,0.02);">${profile.note}</div>` : ''}
 
       <!-- Daily Cap -->
       <div style="margin-bottom:12px;">
@@ -2051,9 +2131,23 @@ function openBreachConfig() {
   if (!accounts.length) { alert('אין נתוני חשבונות. בצע סנכרון קודם.'); return; }
   const rows = accounts.filter(a => a.active).map(a => {
     const cfg = _breachConfigForAccount(a);
+    const profile = FIRM_PROFILES[cfg.firm] || FIRM_PROFILES.custom;
+    const firmOptions = Object.entries(FIRM_PROFILES).map(([k, p]) =>
+      `<option value="${k}" ${k===cfg.firm?'selected':''}>${p.label}</option>`
+    ).join('');
     return `
-      <div style="padding:10px;border:1px solid var(--border);margin-bottom:8px;">
-        <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-bottom:6px;">${a.name} · ${fmt$(a.balance_current||0)}</div>
+      <div style="padding:10px;border:1px solid ${profile.color};border-right-width:3px;margin-bottom:8px;background:rgba(255,255,255,0.02);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">${a.name} · ${fmt$(a.balance_current||0)}</div>
+          <span style="background:${profile.color};color:#000;font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:1.5px;padding:2px 8px;">${profile.badge}</span>
+        </div>
+        <div style="margin-bottom:8px;">
+          <label style="font-size:11px;display:block;margin-bottom:3px;">פרופ-פירם</label>
+          <select data-acc="${a.name}" data-field="firm" class="firm-select" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);padding:6px 8px;font-family:inherit;font-size:12px;">
+            ${firmOptions}
+          </select>
+          ${profile.note ? `<div class="firm-note" style="font-size:10px;color:var(--text-muted);margin-top:4px;">${profile.note}</div>` : ''}
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
           <label style="font-size:11px;">Daily Cap ($)<input type="number" value="${cfg.dailyCap}" data-acc="${a.name}" data-field="dailyCap" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);padding:5px 8px;font-family:var(--mono);"></label>
           <label style="font-size:11px;">Trailing DD ($)<input type="number" value="${cfg.trailingDd}" data-acc="${a.name}" data-field="trailingDd" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);padding:5px 8px;font-family:var(--mono);"></label>
@@ -2081,7 +2175,33 @@ function openBreachConfig() {
   `;
   document.body.appendChild(modal);
   modal.querySelector('#breachCfgClose').addEventListener('click', () => modal.remove());
+
+  // When user changes the firm dropdown, repopulate cap/trailing/minDays with that firm's defaults for this account's balance
+  modal.querySelectorAll('select.firm-select').forEach(sel => {
+    sel.addEventListener('change', () => {
+      const accName = sel.dataset.acc;
+      const acc = (LAST_SYNC_DATA.accounts || []).find(a => a.name === accName);
+      if (!acc) return;
+      const newFirm = sel.value;
+      const defaults = _breachDefaultsForBalanceAndFirm(acc.balance_sod || acc.balance_current || 25000, newFirm);
+      const row = sel.closest('div[style*="border:1px solid"]');
+      if (row) {
+        const inp = (f) => row.querySelector(`input[data-field="${f}"]`);
+        if (inp('dailyCap')) inp('dailyCap').value = defaults.dailyCap;
+        if (inp('trailingDd')) inp('trailingDd').value = defaults.trailingDd;
+        if (inp('minDays')) inp('minDays').value = defaults.minDays;
+        const note = row.querySelector('.firm-note');
+        if (note) note.textContent = (FIRM_PROFILES[newFirm] || FIRM_PROFILES.custom).note || '';
+      }
+    });
+  });
+
   modal.querySelector('#breachCfgSave').addEventListener('click', () => {
+    // Save firm mapping first
+    modal.querySelectorAll('select.firm-select').forEach(sel => {
+      _setFirmForAccount(sel.dataset.acc, sel.value);
+    });
+    // Then numeric fields
     modal.querySelectorAll('input').forEach(inp => {
       saveBreachConfig(inp.dataset.acc, { [inp.dataset.field]: parseFloat(inp.value) || 0 });
     });
