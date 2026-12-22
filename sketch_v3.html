@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>סקיצת שדרוג V3 · נהוראי · אלפא</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1' y='1' width='30' height='30' fill='%230A0A0A' stroke='%23FF8C00' stroke-width='2'/><rect x='6' y='20' width='4' height='6' fill='%23FF8C00'/><rect x='14' y='14' width='4' height='12' fill='%23FF8C00'/><rect x='22' y='7' width='4' height='19' fill='%23FF8C00'/><path d='M22 6 L26 2 M26 2 L26 6 M26 2 L22 2' stroke='%2300D4AA' stroke-width='1.8' fill='none'/></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-base: #0A0A0A; --bg-card: #141414; --bg-elevated: #1A1A1A; --bg-hover: #222;
+  --border: #2A2A2A; --border-strong: #3A3A3A;
+  --text-primary: #E6E6E6; --text-secondary: #9CA3AF; --text-muted: #6B7280;
+  --profit: #00D4AA; --loss: #FF4757; --warn: #F59E0B; --info: #06B6D4;
+  --funded: #A855F7; --accent: #FF8C00;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Heebo', -apple-system, sans-serif;
+  background: var(--bg-base); color: var(--text-primary);
+  font-size: 14px; line-height: 1.5;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, rgba(255,140,0,0.03), transparent),
+    radial-gradient(1px 1px at 70% 60%, rgba(0,212,170,0.03), transparent);
+}
+
+.container { max-width: 1400px; margin: 0 auto; padding: 24px; }
+
+.hero {
+  padding: 40px 32px; margin-bottom: 32px;
+  background: linear-gradient(135deg, var(--bg-card) 0%, #1a0d00 100%);
+  border: 1px solid var(--accent); position: relative; overflow: hidden;
+}
+.hero::before {
+  content: ""; position: absolute; top: 0; right: 0; width: 200px; height: 200px;
+  background: radial-gradient(circle, rgba(255,140,0,0.15), transparent 70%);
+  pointer-events: none;
+}
+.hero h1 { font-size: 32px; font-weight: 700; color: var(--accent); margin-bottom: 8px; letter-spacing: 0.5px; }
+.hero .sub { color: var(--text-secondary); font-family: var(--mono); font-size: 12px; letter-spacing: 3px; margin-bottom: 20px; }
+.hero .intro { color: var(--text-primary); font-size: 15px; max-width: 700px; line-height: 1.7; }
+.hero .badge-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.hero .badge {
+  padding: 6px 12px; background: rgba(255,140,0,0.1); border: 1px solid var(--accent);
+  color: var(--accent); font-family: var(--mono); font-size: 11px; letter-spacing: 1px;
+}
+
+.section {
+  margin-bottom: 48px; padding: 24px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  position: relative;
+}
+.section-number {
+  position: absolute; top: -14px; right: 24px;
+  background: var(--accent); color: #000; padding: 4px 12px;
+  font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: 1px;
+}
+.section-tag {
+  position: absolute; top: -12px; left: 24px;
+  background: var(--bg-base); padding: 2px 10px;
+  font-family: var(--mono); font-size: 10px; letter-spacing: 1.5px; color: var(--text-muted);
+}
+.section-tag.signature { color: var(--accent); border: 1px solid var(--accent); }
+.section-tag.killer { color: var(--profit); border: 1px solid var(--profit); }
+.section h2 { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+.section .desc { color: var(--text-secondary); font-size: 13px; margin-bottom: 20px; }
+
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.profit { color: var(--profit); }
+.loss { color: var(--loss); }
+.warn { color: var(--warn); }
+.accent { color: var(--accent); }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+.card {
+  background: var(--bg-elevated); border: 1px solid var(--border); padding: 16px;
+}
+
+/* ============ 1. MORNING OATH LOCK ============ */
+.oath-lock-screen {
+  padding: 40px 32px; text-align: center;
+  background: var(--bg-elevated); border: 2px dashed var(--accent);
+}
+.oath-lock-icon { font-size: 48px; margin-bottom: 16px; }
+.oath-lock-title { font-size: 24px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+.oath-lock-sub { color: var(--text-secondary); margin-bottom: 24px; }
+.oath-item {
+  display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+  background: var(--bg-base); margin-bottom: 8px; text-align: right;
+  border: 1px solid var(--border); cursor: pointer;
+}
+.oath-item.checked { border-color: var(--profit); background: rgba(0,212,170,0.05); }
+.oath-item .check {
+  width: 24px; height: 24px; border: 2px solid var(--border-strong); flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-weight: 700;
+}
+.oath-item.checked .check { background: var(--profit); border-color: var(--profit); color: #000; }
+.oath-item .text { flex: 1; font-weight: 500; }
+.oath-item .ts { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+
+.suds-mini { display: flex; gap: 6px; justify-content: center; margin: 16px 0; }
+.suds-dot {
+  width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); font-family: var(--mono); font-weight: 600;
+  background: var(--bg-base);
+}
+.suds-dot.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+.entry-locked {
+  margin-top: 20px; padding: 24px; background: rgba(255,71,87,0.08);
+  border: 1px solid var(--loss); text-align: center;
+}
+.entry-locked .big { font-size: 32px; margin-bottom: 8px; }
+
+/* ============ 2. TILT DETECTOR ============ */
+.tilt-gauge-wrap { display: flex; align-items: center; gap: 24px; }
+.tilt-gauge { flex-shrink: 0; }
+.tilt-info { flex: 1; }
+.tilt-score { font-size: 48px; font-weight: 700; font-family: var(--mono); margin-bottom: 4px; }
+.tilt-label { font-size: 12px; letter-spacing: 2px; color: var(--text-muted); font-family: var(--mono); }
+.tilt-reasons { margin-top: 12px; }
+.tilt-reason { display: flex; gap: 8px; font-size: 13px; padding: 6px 0; border-bottom: 1px dashed var(--border); }
+.tilt-reason .label { color: var(--text-muted); font-family: var(--mono); font-size: 11px; min-width: 100px; }
+.tilt-reason .val { color: var(--loss); font-family: var(--mono); font-weight: 600; }
+
+.tilt-lockout {
+  margin-top: 16px; padding: 20px; background: linear-gradient(90deg, rgba(255,71,87,0.15), rgba(255,71,87,0.05));
+  border: 1px solid var(--loss); display: flex; align-items: center; gap: 16px;
+}
+.tilt-lockout-icon { font-size: 32px; }
+.tilt-lockout-text { flex: 1; }
+.tilt-lockout-countdown { font-family: var(--mono); font-size: 24px; font-weight: 700; color: var(--loss); }
+
+/* ============ 3. EOD DEBRIEF MODAL ============ */
+.debrief-overlay {
+  background: rgba(0,0,0,0.9); padding: 32px;
+  border: 2px solid var(--accent);
+}
+.debrief-title { font-size: 22px; font-weight: 700; color: var(--accent); text-align: center; margin-bottom: 4px; }
+.debrief-sub { text-align: center; color: var(--text-muted); font-family: var(--mono); font-size: 11px; letter-spacing: 2px; margin-bottom: 24px; }
+.debrief-field { margin-bottom: 16px; }
+.debrief-field label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; font-weight: 500; }
+.debrief-field textarea {
+  width: 100%; background: var(--bg-base); border: 1px solid var(--border); color: var(--text-primary);
+  padding: 10px 12px; font-family: 'Heebo', sans-serif; font-size: 13px; resize: none; min-height: 60px;
+}
+.debrief-field .counter { font-family: var(--mono); font-size: 11px; color: var(--text-muted); text-align: left; margin-top: 4px; }
+.debrief-btn {
+  width: 100%; padding: 14px; background: var(--accent); color: #000;
+  border: none; font-weight: 700; font-size: 14px; letter-spacing: 1px; cursor: pointer;
+}
+.debrief-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.debrief-warn { margin-top: 12px; padding: 10px; background: rgba(255,71,87,0.1); border: 1px solid var(--loss); font-size: 12px; text-align: center; color: var(--loss); }
+
+/* ============ 4. CLEAN SHEET ============ */
+.clean-sheet-hero {
+  padding: 32px; background: linear-gradient(135deg, rgba(0,212,170,0.1), rgba(0,212,170,0.02));
+  border: 1px solid var(--profit); text-align: center;
+}
+.clean-sheet-label { font-size: 11px; letter-spacing: 4px; color: var(--profit); font-family: var(--mono); margin-bottom: 8px; }
+.clean-sheet-number { font-size: 96px; font-weight: 700; font-family: var(--mono); color: var(--profit); line-height: 1; text-shadow: 0 0 40px rgba(0,212,170,0.3); }
+.clean-sheet-sub { color: var(--text-secondary); font-family: var(--mono); font-size: 11px; letter-spacing: 2px; margin-top: 8px; }
+.clean-sheet-best { margin-top: 20px; font-family: var(--mono); font-size: 12px; color: var(--text-muted); }
+
+/* ============ 5. DISCIPLINE SCORE ============ */
+.discipline-wrap { display: flex; align-items: center; gap: 24px; }
+.discipline-score-circle { flex-shrink: 0; }
+.discipline-breakdown { flex: 1; }
+.disc-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--border); }
+.disc-row:last-child { border-bottom: none; }
+.disc-row .label { min-width: 120px; font-size: 13px; }
+.disc-row .bar { flex: 1; height: 6px; background: var(--bg-base); position: relative; }
+.disc-row .bar .fill { position: absolute; top: 0; right: 0; height: 100%; }
+.disc-row .val { font-family: var(--mono); font-weight: 600; min-width: 50px; text-align: left; }
+
+/* ============ 6. CARDS ============ */
+.cards-list { display: flex; flex-direction: column; gap: 8px; }
+.card-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--bg-base); border-right: 4px solid; }
+.card-item.yellow { border-color: var(--warn); }
+.card-item.red { border-color: var(--loss); }
+.card-item .sq { width: 24px; height: 36px; flex-shrink: 0; }
+.card-item .sq.yellow { background: var(--warn); }
+.card-item .sq.red { background: var(--loss); }
+.card-item .info { flex: 1; }
+.card-item .date { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+.card-item .rule { font-weight: 600; margin-top: 2px; }
+
+/* ============ 7. FLIGHT RECORDER ============ */
+.flight-recorder { padding: 20px; background: var(--bg-elevated); }
+.flight-time { display: flex; justify-content: space-between; margin-bottom: 8px; font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+.flight-track {
+  height: 60px; background: var(--bg-base); border: 1px solid var(--border);
+  position: relative; margin-bottom: 12px; overflow: hidden;
+}
+.flight-track svg { width: 100%; height: 100%; }
+.flight-events { display: flex; gap: 4px; margin-bottom: 8px; position: relative; height: 24px; }
+.flight-event {
+  position: absolute; top: 0; width: 2px; height: 100%; background: var(--accent);
+}
+.flight-event.loss { background: var(--loss); }
+.flight-event.win { background: var(--profit); }
+.flight-event::before {
+  content: attr(data-tag); position: absolute; top: -14px; right: -14px;
+  font-size: 9px; font-family: var(--mono); color: var(--text-secondary);
+  background: var(--bg-elevated); padding: 1px 4px; white-space: nowrap;
+}
+.flight-scrub { width: 100%; height: 4px; background: var(--border); position: relative; margin-top: 12px; }
+.flight-scrub .played { height: 100%; background: var(--accent); }
+.flight-scrub .handle {
+  position: absolute; top: -8px; width: 20px; height: 20px; background: var(--accent);
+  border-radius: 50%;
+}
+.flight-controls { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+.flight-btn { padding: 6px 14px; background: var(--bg-base); border: 1px solid var(--border); color: var(--text-primary); font-family: var(--mono); cursor: pointer; }
+.flight-btn.playing { background: var(--accent); color: #000; border-color: var(--accent); }
+.flight-speed { margin-right: auto; font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+
+/* ============ 8. POLAR CLOCK ============ */
+.polar-wrap { display: flex; gap: 24px; align-items: center; }
+.polar-chart { flex-shrink: 0; }
+.polar-legend { font-size: 12px; }
+.polar-legend-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.polar-legend-item .sq { width: 12px; height: 12px; }
+
+/* ============ 9. HEATMAP ============ */
+.heatmap-wrap { display: grid; grid-template-columns: 50px 1fr; gap: 4px; margin-top: 12px; }
+.heatmap-grid { display: grid; grid-template-columns: repeat(24, 1fr); gap: 2px; }
+.heatmap-labels-y { display: grid; grid-template-rows: repeat(7, 1fr); gap: 2px; align-items: center; }
+.heatmap-labels-y div { font-family: var(--mono); font-size: 10px; color: var(--text-muted); text-align: left; }
+.heatmap-cell {
+  aspect-ratio: 1; min-height: 18px; position: relative; cursor: pointer;
+}
+.heatmap-labels-x { grid-column: 2; display: grid; grid-template-columns: repeat(24, 1fr); margin-top: 6px; }
+.heatmap-labels-x div { font-family: var(--mono); font-size: 9px; color: var(--text-muted); text-align: center; }
+
+/* ============ 10. DISCIPLINE RADAR ============ */
+.radar-wrap { display: flex; gap: 24px; align-items: center; }
+
+/* ============ 11. ASCII SPARKLINE KPI ============ */
+.ascii-spark {
+  font-family: var(--mono); font-size: 22px; letter-spacing: 1px; color: var(--accent);
+  line-height: 1;
+}
+.kpi-pro { background: var(--bg-elevated); padding: 16px; border: 1px solid var(--border); }
+.kpi-pro .label { font-size: 11px; color: var(--text-muted); letter-spacing: 1px; font-family: var(--mono); margin-bottom: 8px; }
+.kpi-pro .value { font-family: var(--mono); font-size: 28px; font-weight: 600; margin-bottom: 6px; }
+.kpi-pro .delta { font-family: var(--mono); font-size: 12px; }
+
+/* ============ 12. RISK GAUGE ============ */
+.risk-gauge-wrap { padding: 24px; text-align: center; }
+.risk-readout { font-family: var(--mono); font-size: 32px; font-weight: 700; margin-top: 8px; }
+.risk-bar-labels { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--text-muted); margin-top: 8px; padding: 0 20px; }
+
+/* ============ 13. SETUP x TIME A/B ============ */
+.ab-grid { display: grid; grid-template-columns: 1fr repeat(5, 1fr); gap: 4px; margin-top: 12px; font-size: 11px; }
+.ab-grid .head { font-family: var(--mono); font-size: 10px; color: var(--text-muted); text-align: center; padding: 6px; }
+.ab-grid .row-label { padding: 6px; font-family: var(--mono); font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ab-grid .cell { padding: 6px 4px; text-align: center; font-family: var(--mono); font-weight: 600; }
+.ab-grid .cell.hot { background: rgba(0,212,170,0.2); color: var(--profit); }
+.ab-grid .cell.warm { background: rgba(255,140,0,0.15); color: var(--accent); }
+.ab-grid .cell.cool { background: rgba(255,71,87,0.15); color: var(--loss); }
+.ab-grid .cell.dead { background: var(--bg-base); color: var(--text-muted); }
+
+.insight-pill {
+  margin-top: 16px; padding: 12px 16px; background: rgba(255,140,0,0.08);
+  border-right: 3px solid var(--accent); font-size: 13px;
+}
+.insight-pill .tag { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--accent); margin-left: 8px; }
+
+/* ============ 14. BREACH ETA ============ */
+.breach-row { margin-bottom: 14px; }
+.breach-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.breach-title { font-size: 13px; font-weight: 500; }
+.breach-eta { font-family: var(--mono); font-size: 11px; color: var(--warn); }
+.breach-track { height: 8px; background: var(--bg-base); position: relative; overflow: hidden; }
+.breach-fill { height: 100%; transition: width 0.3s; }
+.breach-fill.safe { background: linear-gradient(90deg, var(--profit), var(--profit)); }
+.breach-fill.warn { background: linear-gradient(90deg, var(--profit), var(--warn)); }
+.breach-fill.danger { background: linear-gradient(90deg, var(--warn), var(--loss)); }
+.breach-meta { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+
+/* ============ 15. R-MULTIPLE HISTOGRAM ============ */
+.r-histogram { display: flex; align-items: flex-end; gap: 6px; height: 160px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.r-bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.r-bar .bar { width: 100%; position: relative; display: flex; align-items: flex-end; justify-content: center; }
+.r-bar .bar .fill { width: 100%; border: 1px solid; }
+.r-bar .bar .fill.profit { background: rgba(0,212,170,0.2); border-color: var(--profit); }
+.r-bar .bar .fill.loss { background: rgba(255,71,87,0.2); border-color: var(--loss); }
+.r-bar .count { font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+.r-labels { display: flex; gap: 6px; margin-top: 6px; }
+.r-labels div { flex: 1; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--text-secondary); }
+
+/* ============ 16. PATTERN MEMORY ============ */
+.pattern-alert {
+  padding: 16px; background: linear-gradient(90deg, rgba(255,71,87,0.15), transparent);
+  border: 1px solid var(--loss); border-right: 4px solid var(--loss);
+}
+.pattern-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pattern-head .icon { font-size: 24px; }
+.pattern-head .title { font-weight: 700; color: var(--loss); }
+.pattern-timeline { display: flex; gap: 8px; margin: 12px 0; }
+.pattern-step {
+  flex: 1; padding: 10px; background: var(--bg-base); border: 1px solid var(--border);
+  text-align: center;
+}
+.pattern-step.match { border-color: var(--loss); }
+.pattern-step .num { font-family: var(--mono); font-size: 10px; color: var(--text-muted); }
+.pattern-step .out { font-family: var(--mono); font-weight: 700; margin-top: 4px; }
+.pattern-step .tag { font-size: 10px; color: var(--text-secondary); margin-top: 4px; }
+.pattern-conclusion { margin-top: 12px; padding: 10px; background: var(--bg-base); font-size: 13px; }
+
+/* ============ 17. DISCORD WEBHOOK ============ */
+.discord-preview { background: #313338; border: 1px solid #1E1F22; padding: 16px; border-radius: 4px; }
+.discord-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.discord-avatar { width: 40px; height: 40px; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #000; border-radius: 50%; }
+.discord-name { font-weight: 600; color: #fff; }
+.discord-bot { background: #5865F2; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 3px; margin-right: 6px; font-weight: 700; }
+.discord-time { color: #B5BAC1; font-size: 11px; }
+.discord-embed { margin-top: 8px; padding: 12px; border-right: 4px solid var(--accent); background: #2B2D31; border-radius: 4px; color: #DBDEE1; }
+.discord-embed .title { font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+.discord-embed .fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; }
+.discord-embed .field .f-label { font-size: 11px; color: #B5BAC1; margin-bottom: 2px; }
+.discord-embed .field .f-val { font-weight: 600; font-family: var(--mono); }
+
+/* ============ 18. NEWS CALENDAR ============ */
+.news-row { display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); align-items: center; }
+.news-time { font-family: var(--mono); color: var(--text-muted); min-width: 60px; }
+.news-flag { padding: 2px 6px; background: var(--bg-base); font-family: var(--mono); font-size: 10px; min-width: 40px; text-align: center; }
+.news-impact { width: 8px; height: 24px; }
+.news-impact.high { background: var(--loss); }
+.news-impact.med { background: var(--warn); }
+.news-impact.low { background: var(--text-muted); }
+.news-title { flex: 1; }
+.news-forecast { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+.news-blackout-banner { padding: 12px; background: rgba(255,71,87,0.1); border: 1px solid var(--loss); margin-bottom: 12px; text-align: center; font-weight: 600; color: var(--loss); }
+
+/* ============ Polish: Vegas Flip ============ */
+@keyframes vegasFlip { 0% { transform: rotateX(-90deg); } 100% { transform: rotateX(0); } }
+.vegas-tile {
+  padding: 16px; background: var(--bg-elevated); border: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.vegas-tile.changed { animation: pulseBg 0.4s ease-out; }
+@keyframes pulseBg { 0% { background: rgba(0,212,170,0.3); } 100% { background: var(--bg-elevated); } }
+
+/* ============ CRT Scanlines ============ */
+.crt-demo {
+  position: relative; padding: 24px; background: var(--bg-elevated); border: 1px solid var(--border);
+  overflow: hidden;
+}
+.crt-demo::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg, rgba(0,0,0,0) 0px, rgba(0,0,0,0) 2px,
+    rgba(255,255,255,0.015) 2px, rgba(255,255,255,0.015) 3px
+  );
+}
+
+/* footer summary */
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 24px; }
+.summary-card { padding: 16px; background: var(--bg-elevated); border: 1px solid var(--border); }
+.summary-card .title { font-weight: 700; margin-bottom: 8px; color: var(--accent); }
+.summary-card .list { font-size: 12px; color: var(--text-secondary); line-height: 1.8; }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<!-- ============ HERO ============ -->
+<div class="hero">
+  <div style="display:flex; align-items:center; gap:16px; margin-bottom: 12px;">
+    <svg width="48" height="48" viewBox="0 0 32 32">
+      <rect x="1" y="1" width="30" height="30" fill="none" stroke="#FF8C00" stroke-width="2"/>
+      <rect x="6" y="20" width="4" height="6" fill="#FF8C00"/>
+      <rect x="14" y="14" width="4" height="12" fill="#FF8C00"/>
+      <rect x="22" y="7" width="4" height="19" fill="#FF8C00"/>
+      <path d="M22 6 L26 2 M26 2 L26 6 M26 2 L22 2" stroke="#00D4AA" stroke-width="1.8" fill="none"/>
+    </svg>
+    <div>
+      <h1>סקיצת שדרוג V3</h1>
+      <div class="sub">DISCIPLINE TERMINAL · UPGRADE PREVIEW</div>
+    </div>
+  </div>
+  <div class="intro">
+    זה מראה את 17 הפיצ'רים החדשים שהסוכנים זיהו. <strong>כל סקשן למטה הוא איך זה יראה בעיניים בטרמינל האמיתי</strong>.
+    עבור על הכל, החליט מה אתה אוהב, ותגיד לי מה לבנות ראשון.
+  </div>
+  <div class="badge-row">
+    <div class="badge">★ 3 SIGNATURE MOVES</div>
+    <div class="badge">💎 5 DISCIPLINE CORE</div>
+    <div class="badge">📊 5 PRO VIZ</div>
+    <div class="badge">🤖 4 INTELLIGENCE</div>
+  </div>
+</div>
+
+<!-- ============ 1. MORNING OATH LOCK ============ -->
+<div class="section">
+  <div class="section-number">01</div>
+  <div class="section-tag signature">★ SIGNATURE</div>
+  <h2>🔒 Morning Oath Lock - נעילת הכניסה לפני השבועה</h2>
+  <div class="desc">טאב הכניסה לעסקה נעול פיזית עד שחתמת על 3 השבועות + סימנת SUDS. אין קיצור דרך. אין "אח שכחתי". הטרמינל עובד איתך רק אחרי שאתה עובד עם עצמך.</div>
+
+  <div class="oath-lock-screen">
+    <div class="oath-lock-icon">🛡️</div>
+    <div class="oath-lock-title">בוקר טוב נהוראי · 22.12.2026</div>
+    <div class="oath-lock-sub">סיים את טקס הבוקר לפני פתיחת הכניסה</div>
+
+    <div class="oath-item checked">
+      <div class="check">✓</div>
+      <div class="text">לא אסחר מתוך נקמה אחרי הפסד</div>
+      <div class="ts">06:48:12</div>
+    </div>
+    <div class="oath-item checked">
+      <div class="check">✓</div>
+      <div class="text">לא אסחר בתוך הטווח האסייתי (Iron Rule)</div>
+      <div class="ts">06:48:18</div>
+    </div>
+    <div class="oath-item">
+      <div class="check"></div>
+      <div class="text">אעצור אחרי 2 עסקאות מפסידות או -$200</div>
+      <div class="ts">—</div>
+    </div>
+
+    <div style="margin-top: 20px; text-align: right;">
+      <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">SUDS של הבוקר (0-10):</div>
+      <div class="suds-mini">
+        <div class="suds-dot">0</div><div class="suds-dot">1</div><div class="suds-dot">2</div>
+        <div class="suds-dot active">3</div><div class="suds-dot">4</div><div class="suds-dot">5</div>
+        <div class="suds-dot">6</div><div class="suds-dot">7</div><div class="suds-dot">8</div>
+        <div class="suds-dot">9</div><div class="suds-dot">10</div>
+      </div>
+    </div>
+
+    <div class="entry-locked">
+      <div class="big">🚫</div>
+      <div><strong>כניסה לעסקה נעולה</strong></div>
+      <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">חסר: שבועה 3 · כל שלוש השבועות חייבות להיות מסומנות</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 2. TILT DETECTOR ============ -->
+<div class="section">
+  <div class="section-number">02</div>
+  <div class="section-tag signature">★ SIGNATURE</div>
+  <h2>🧠 Tilt Detector - גלאי tilt בזמן אמת</h2>
+  <div class="desc">עוקב אחרי זמן בין עסקאות, רצף הפסדים, וגודל עסקה מול תכנית. אם tilt score עובר 70 - נועל אוטומטית את הכניסה ל-15 דקות cooldown עם countdown.</div>
+
+  <div class="tilt-gauge-wrap">
+    <svg class="tilt-gauge" width="180" height="180" viewBox="0 0 180 180">
+      <!-- Background arc -->
+      <path d="M 20 150 A 70 70 0 0 1 160 150" fill="none" stroke="#2A2A2A" stroke-width="10"/>
+      <!-- Zones -->
+      <path d="M 20 150 A 70 70 0 0 1 60 65" fill="none" stroke="#00D4AA" stroke-width="10" opacity="0.4"/>
+      <path d="M 60 65 A 70 70 0 0 1 120 65" fill="none" stroke="#F59E0B" stroke-width="10" opacity="0.4"/>
+      <path d="M 120 65 A 70 70 0 0 1 160 150" fill="none" stroke="#FF4757" stroke-width="10" opacity="0.4"/>
+      <!-- Needle at 75 (red zone) -->
+      <line x1="90" y1="150" x2="138" y2="75" stroke="#FF4757" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="90" cy="150" r="8" fill="#FF4757"/>
+      <circle cx="90" cy="150" r="4" fill="#0A0A0A"/>
+      <!-- Score text -->
+      <text x="90" y="135" text-anchor="middle" font-family="JetBrains Mono" font-size="28" font-weight="700" fill="#FF4757">75</text>
+    </svg>
+    <div class="tilt-info">
+      <div class="tilt-label">TILT SCORE · גבוה</div>
+      <div class="tilt-score loss">75/100</div>
+      <div class="tilt-reasons">
+        <div class="tilt-reason"><span class="label">זמן בין עסקאות</span><span class="val">45 שניות</span></div>
+        <div class="tilt-reason"><span class="label">רצף הפסדים</span><span class="val">2 ברצף</span></div>
+        <div class="tilt-reason"><span class="label">סטיית גודל</span><span class="val">+40% מהתכנית</span></div>
+        <div class="tilt-reason"><span class="label">SUDS trend</span><span class="val">3→7 בשעה</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tilt-lockout">
+    <div class="tilt-lockout-icon">🛑</div>
+    <div class="tilt-lockout-text">
+      <div style="font-weight: 700; margin-bottom: 4px;">כניסה נעולה - cooldown אוטומטי</div>
+      <div style="font-size: 12px; color: var(--text-secondary);">תחזור כשתירגע. אל תכריח. 3 הפסדים ברצף זה הודעה.</div>
+    </div>
+    <div class="tilt-lockout-countdown">12:47</div>
+  </div>
+</div>
+
+<!-- ============ 3. EOD DEBRIEF ============ -->
+<div class="section">
+  <div class="section-number">03</div>
+  <div class="section-tag signature">★ SIGNATURE</div>
+  <h2>📝 Forced EOD Debrief - תחקיר כפוי בסוף היום</h2>
+  <div class="desc">אחרי העסקה האחרונה (או ב-21:00 בכל מקרה) - מודאל שנועל את האפליקציה. 3 שאלות. 3 תשובות של לפחות משפט. בלי לדלג. פותח את השבועה של מחר.</div>
+
+  <div class="debrief-overlay">
+    <div class="debrief-title">תחקיר יומי · 22.12.2026</div>
+    <div class="debrief-sub">EOD · END OF DAY · DEBRIEF</div>
+
+    <div class="debrief-field">
+      <label>1. מה עשית נכון היום?</label>
+      <textarea placeholder="משפט אחד לפחות. דבר על החלטות, לא על תוצאות.">חיכיתי ל-POI מאושר לפני כניסה. לא חרגתי מגודל פוזיציה גם אחרי ההפסד הראשון.</textarea>
+      <div class="counter">34 תווים / מינימום 20</div>
+    </div>
+
+    <div class="debrief-field">
+      <label>2. איפה שברת כלל או קרוב לשבור?</label>
+      <textarea placeholder="כן אפילו אם לא ממש הפסדת כסף. חוקים זה חוקים.">הוזזתי stop ב-NQ ב-14:23. לא נורא כי הסתדר אבל זה חזרה לדפוס הישן. צהוב.</textarea>
+      <div class="counter">52 תווים / מינימום 20</div>
+    </div>
+
+    <div class="debrief-field">
+      <label>3. מה המיקוד למחר?</label>
+      <textarea placeholder="דבר אחד. לא רשימה. דבר אחד.">מחר - stops קבועים. לא לגעת בהם אחרי כניסה. אם רוצה להזיז, לסגור.</textarea>
+      <div class="counter">46 תווים / מינימום 20</div>
+    </div>
+
+    <button class="debrief-btn">סגור יום · פתח את מחר</button>
+    <div class="debrief-warn">⚠️ אין כפתור X. אין "דלג". זה מה שסוגר את היום.</div>
+  </div>
+</div>
+
+<!-- ============ 4. CLEAN SHEET ============ -->
+<div class="section">
+  <div class="section-number">04</div>
+  <div class="section-tag">💎 CORE</div>
+  <h2>🔢 Clean Sheet Counter - מונה ימים נקיים</h2>
+  <div class="desc">מספר ענק בראש הדשבורד. ימים רצופים ללא הפרת חוק. הפרה אחת = חזרה לאפס + אנימציית פלאש אדום. שבירה של השיא נותנת glow מיוחד.</div>
+
+  <div class="grid-2">
+    <div class="clean-sheet-hero">
+      <div class="clean-sheet-label">CLEAN SHEET · ימים רצופים ללא הפרה</div>
+      <div class="clean-sheet-number">14</div>
+      <div class="clean-sheet-sub">DAYS WITHOUT A BREAK</div>
+      <div class="clean-sheet-best">
+        <span style="color:var(--accent);">●</span> שיא כל הזמנים: <strong class="profit">23</strong> ימים
+        <span style="margin-right:12px; color:var(--text-muted);">|</span>
+        עוד 9 ימים לשיא חדש
+      </div>
+    </div>
+    <div class="clean-sheet-hero" style="border-color:var(--loss); background: linear-gradient(135deg, rgba(255,71,87,0.1), rgba(255,71,87,0.02));">
+      <div class="clean-sheet-label" style="color:var(--loss);">דוגמה: אחרי הפרת חוק</div>
+      <div class="clean-sheet-number loss" style="text-shadow: 0 0 40px rgba(255,71,87,0.3);">0</div>
+      <div class="clean-sheet-sub" style="color:var(--loss);">RESET · AFTER RULE BREAK</div>
+      <div class="clean-sheet-best">
+        <span style="color:var(--loss);">●</span> נשברה סדרה של <strong class="loss">14</strong> ימים
+        <span style="margin-right:12px; color:var(--text-muted);">|</span>
+        14:23 · הזזת stop
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 5. DISCIPLINE SCORE ============ -->
+<div class="section">
+  <div class="section-number">05</div>
+  <div class="section-tag">💎 CORE</div>
+  <h2>💯 Discipline Score 0-100 - ציון משמעת מצרפי (Whoop-style)</h2>
+  <div class="desc">מדד יומי: 40% ציות לחוקים + 30% השלמת טקסים + 20% כנות ב-SUDS + 10% כיבוד stop loss. ממוצע 7 ימים. מתחת 50 = אדום, מתחת 75 = ענבר, מעל = ירוק.</div>
+
+  <div class="discipline-wrap">
+    <svg class="discipline-score-circle" width="180" height="180" viewBox="0 0 180 180">
+      <circle cx="90" cy="90" r="78" fill="none" stroke="#2A2A2A" stroke-width="10"/>
+      <circle cx="90" cy="90" r="78" fill="none" stroke="#00D4AA" stroke-width="10"
+              stroke-dasharray="490" stroke-dashoffset="98" transform="rotate(-90 90 90)" stroke-linecap="butt"/>
+      <text x="90" y="88" text-anchor="middle" font-family="JetBrains Mono" font-size="44" font-weight="700" fill="#00D4AA">82</text>
+      <text x="90" y="108" text-anchor="middle" font-family="JetBrains Mono" font-size="10" letter-spacing="2" fill="#6B7280">DISCIPLINE</text>
+    </svg>
+    <div class="discipline-breakdown">
+      <div class="disc-row">
+        <div class="label">ציות לחוקים (40%)</div>
+        <div class="bar"><div class="fill" style="width: 95%; background: var(--profit);"></div></div>
+        <div class="val profit">95</div>
+      </div>
+      <div class="disc-row">
+        <div class="label">השלמת טקסים (30%)</div>
+        <div class="bar"><div class="fill" style="width: 100%; background: var(--profit);"></div></div>
+        <div class="val profit">100</div>
+      </div>
+      <div class="disc-row">
+        <div class="label">כנות SUDS (20%)</div>
+        <div class="bar"><div class="fill" style="width: 60%; background: var(--warn);"></div></div>
+        <div class="val warn">60</div>
+      </div>
+      <div class="disc-row">
+        <div class="label">כיבוד Stop (10%)</div>
+        <div class="bar"><div class="fill" style="width: 50%; background: var(--loss);"></div></div>
+        <div class="val loss">50</div>
+      </div>
+      <div class="disc-row">
+        <div class="label" style="color:var(--accent); font-weight:600;">ממוצע 7 ימים</div>
+        <div class="bar"><div class="fill" style="width: 82%; background: var(--accent);"></div></div>
+        <div class="val accent">82</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 6. YELLOW/RED CARDS ============ -->
+<div class="section">
+  <div class="section-number">06</div>
+  <div class="section-tag">💎 CORE</div>
+  <h2>🟨🟥 Yellow / Red Cards - מערכת כרטיסים</h2>
+  <div class="desc">צהוב = עבירה קלה (איחור לחלון, שכחת screenshot). אדום = iron-rule (Asian range, revenge, oversize). 2 צהובים = אדום. 3 אדומים ב-30 יום = נעילה כפויה ליום שלם.</div>
+
+  <div class="grid-3">
+    <div class="card" style="text-align:center;">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px;">30 ימים אחרונים</div>
+      <div style="display:flex; gap:12px; justify-content:center; margin-top:12px;">
+        <div><div style="font-family:var(--mono); font-size:32px; color:var(--warn); font-weight:700;">3</div><div style="font-size:10px; color:var(--text-muted);">צהוב</div></div>
+        <div><div style="font-family:var(--mono); font-size:32px; color:var(--loss); font-weight:700;">1</div><div style="font-size:10px; color:var(--text-muted);">אדום</div></div>
+        <div><div style="font-family:var(--mono); font-size:32px; color:var(--profit); font-weight:700;">26</div><div style="font-size:10px; color:var(--text-muted);">נקי</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cards-list">
+        <div class="card-item yellow">
+          <div class="sq yellow"></div>
+          <div class="info">
+            <div class="date mono">22.12 · 14:23</div>
+            <div class="rule">הזזת stop ב-NQ</div>
+          </div>
+        </div>
+        <div class="card-item red">
+          <div class="sq red"></div>
+          <div class="info">
+            <div class="date mono">18.12 · 09:14</div>
+            <div class="rule">כניסה בתוך טווח אסייתי · IRON BROKEN</div>
+          </div>
+        </div>
+        <div class="card-item yellow">
+          <div class="sq yellow"></div>
+          <div class="info">
+            <div class="date mono">15.12 · 10:45</div>
+            <div class="rule">איחור ל-window פתיחה</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="text-align:center; background: rgba(255,71,87,0.05); border-color: var(--loss);">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px;">אזהרת נעילה</div>
+      <div style="font-family:var(--mono); font-size:16px; margin-top:16px; color:var(--loss); font-weight:700;">עוד 2 אדומים<br>= נעילת יום</div>
+      <div style="font-size:11px; color:var(--text-muted); margin-top:12px;">1 אדום / 3 מקסימום ב-30 יום</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 7. FLIGHT RECORDER ============ -->
+<div class="section">
+  <div class="section-number">07</div>
+  <div class="section-tag signature">★ SIGNATURE</div>
+  <h2>🎬 Flight Recorder - שחזור יום מסחר</h2>
+  <div class="desc">סקרוב-בר שמשחזר את כל היום דקה-דקה. עקומת ההון מצטיירת מחדש בזמן אמת. SUDS gauge מונפש. עסקאות נכנסות בזמן, הפרות חוקים מהבהבות. "לצפות בטייפ שלך כמו ספורטאי".</div>
+
+  <div class="flight-recorder">
+    <div class="flight-time">
+      <span>06:00</span><span>10:00</span><span>14:00</span><span>18:00</span><span>22:00</span>
+    </div>
+    <div class="flight-track">
+      <svg viewBox="0 0 400 60" preserveAspectRatio="none">
+        <!-- Equity curve -->
+        <path d="M 0 30 L 40 28 L 80 32 L 120 20 L 160 25 L 200 15 L 240 22 L 280 45 L 320 50 L 360 42 L 400 38"
+              stroke="#FF8C00" stroke-width="2" fill="none"/>
+        <!-- Fill under -->
+        <path d="M 0 30 L 40 28 L 80 32 L 120 20 L 160 25 L 200 15 L 240 22 L 280 45 L 320 50 L 360 42 L 400 38 L 400 60 L 0 60 Z"
+              fill="rgba(255,140,0,0.08)"/>
+      </svg>
+    </div>
+    <div class="flight-events">
+      <div class="flight-event win" style="right: 18%;" data-tag="win $120"></div>
+      <div class="flight-event win" style="right: 32%;" data-tag="win $100"></div>
+      <div class="flight-event loss" style="right: 55%;" data-tag="loss -$80"></div>
+      <div class="flight-event" style="right: 68%; background: var(--warn);" data-tag="🟨 stop moved"></div>
+      <div class="flight-event loss" style="right: 78%;" data-tag="loss -$150"></div>
+    </div>
+    <div class="flight-scrub">
+      <div class="played" style="width: 68%;"></div>
+      <div class="handle" style="right: 68%;"></div>
+    </div>
+    <div class="flight-controls">
+      <button class="flight-btn playing">▶ Play</button>
+      <button class="flight-btn">⏮</button>
+      <button class="flight-btn">⏭</button>
+      <button class="flight-btn">↻ Restart</button>
+      <div class="flight-speed">14:23 · מהירות 10x · ריצת היום של היום</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 8. POLAR CLOCK ============ -->
+<div class="section">
+  <div class="section-number">08</div>
+  <div class="section-tag">📊 PRO VIZ</div>
+  <h2>🕐 Hour-of-Day Polar Clock - שעון ביצועים רדיאלי</h2>
+  <div class="desc">24 חלקים סביב שעון. גובה כל חלק = win rate באותה שעה היסטורית. חלונות המסחר שלך (07-16, 17-21) צבועים בענבר. רואה מיד את השעות הזהב האמיתיות שלך.</div>
+
+  <div class="polar-wrap">
+    <svg width="320" height="320" viewBox="0 0 320 320">
+      <!-- Grid circles -->
+      <circle cx="160" cy="160" r="60" fill="none" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2,3"/>
+      <circle cx="160" cy="160" r="100" fill="none" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2,3"/>
+      <circle cx="160" cy="160" r="140" fill="none" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2,3"/>
+      <!-- Trading windows as arcs -->
+      <path d="M 160 20 A 140 140 0 0 1 300 160 L 300 160 A 140 140 0 0 0 160 20 Z" fill="rgba(255,140,0,0.05)"/>
+      <!-- Slices -->
+      <!-- hour slices (24) - sample realistic winrate -->
+      <g transform="translate(160 160)">
+        <!-- Slice generator: angle = (hour*15)-90, winrate 0-1 -->
+        <!-- 07: 65% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(105)" fill="#00D4AA" opacity="0.65"/>
+        <!-- 08: 72% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(120)" fill="#00D4AA" opacity="0.72"/>
+        <!-- 09: 80% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(135)" fill="#00D4AA" opacity="0.80"/>
+        <!-- 10: 75% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(150)" fill="#00D4AA" opacity="0.75"/>
+        <!-- 11: 60% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(165)" fill="#00D4AA" opacity="0.60"/>
+        <!-- 12: 45% - warn -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(180)" fill="#F59E0B" opacity="0.6"/>
+        <!-- 13: 35% - loss zone -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(195)" fill="#FF4757" opacity="0.55"/>
+        <!-- 14: 40% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(210)" fill="#FF4757" opacity="0.5"/>
+        <!-- 15: 55% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(225)" fill="#F59E0B" opacity="0.55"/>
+        <!-- 17: 70% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(255)" fill="#00D4AA" opacity="0.70"/>
+        <!-- 18: 65% -->
+        <path d="M 0 0 L 0 -140 A 140 140 0 0 1 36.2 -135.2 Z" transform="rotate(270)" fill="#00D4AA" opacity="0.65"/>
+      </g>
+      <!-- Hour labels -->
+      <text x="160" y="14" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#9CA3AF">00</text>
+      <text x="306" y="164" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#9CA3AF">06</text>
+      <text x="160" y="312" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#9CA3AF">12</text>
+      <text x="14" y="164" text-anchor="middle" font-family="JetBrains Mono" font-size="10" fill="#9CA3AF">18</text>
+      <text x="160" y="164" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#FF8C00" font-weight="700">YOUR</text>
+      <text x="160" y="176" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#FF8C00" font-weight="700">CLOCK</text>
+    </svg>
+    <div class="polar-legend">
+      <div class="polar-legend-item"><div class="sq" style="background:#00D4AA;"></div> שעה חמה · WR > 60%</div>
+      <div class="polar-legend-item"><div class="sq" style="background:#F59E0B;"></div> שעה פושרת · WR 45-60%</div>
+      <div class="polar-legend-item"><div class="sq" style="background:#FF4757;"></div> שעה קרה · WR < 45%</div>
+      <div style="margin-top: 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.7;">
+        <div><span class="accent">●</span> <strong>09:00</strong> - השעה הטובה ביותר שלך (WR 80%)</div>
+        <div><span class="loss">●</span> <strong>13:00-14:00</strong> - אזור מוות (WR 35-40%)</div>
+        <div><span class="warn">●</span> המלצה: סגור את חלון 13-14 לגמרי</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 9. HEATMAP ============ -->
+<div class="section">
+  <div class="section-number">09</div>
+  <div class="section-tag">📊 PRO VIZ</div>
+  <h2>🗓️ Day × Hour Heatmap - מפת חום יום × שעה</h2>
+  <div class="desc">רשת של 7 ימי שבוע × 24 שעות. צבע כל תא = PnL מצטבר באותה שעה-יום היסטורית. ירוק = רווחי, אדום = מפסיד, שחור = לא סחרת. גלה את השילוב המנצח האמיתי.</div>
+
+  <div class="heatmap-wrap">
+    <div class="heatmap-labels-y">
+      <div>א'</div><div>ב'</div><div>ג'</div><div>ד'</div><div>ה'</div><div>ו'</div><div>ש'</div>
+    </div>
+    <div>
+      <div class="heatmap-grid" id="hmgrid"></div>
+      <div class="heatmap-labels-x">
+        <div>0</div><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div>
+        <div>6</div><div>7</div><div>8</div><div>9</div><div>10</div><div>11</div>
+        <div>12</div><div>13</div><div>14</div><div>15</div><div>16</div><div>17</div>
+        <div>18</div><div>19</div><div>20</div><div>21</div><div>22</div><div>23</div>
+      </div>
+    </div>
+  </div>
+  <div class="insight-pill" style="margin-top: 20px;">
+    <span class="tag">AUTO INSIGHT</span>
+    <strong>יום ד', 09:00-10:00</strong> - הבאדי שלך. +$1,240 בחודש. 94% WR.
+    <strong class="loss" style="margin-right:12px;">יום ג', 13:00-14:00</strong> - אזור נמנע. -$620 בחודש.
+  </div>
+</div>
+
+<!-- ============ 10. DISCIPLINE RADAR ============ -->
+<div class="section">
+  <div class="section-number">10</div>
+  <div class="section-tag">📊 PRO VIZ</div>
+  <h2>🕸️ Discipline Radar - רדאר משמעת 6 צירים</h2>
+  <div class="desc">פוליגון 6 קודקודים: Iron Rule / SUDS / Cooldown / Playbook / Sizing / No-Revenge. כל ציר 0-100. השכבה החיצונית = ציון מצרפי. מתעדכן חי אחרי כל עסקה.</div>
+
+  <div class="radar-wrap">
+    <svg width="280" height="280" viewBox="0 0 280 280">
+      <!-- Grid hexagons -->
+      <g transform="translate(140 140)">
+        <polygon points="0,-120 104,-60 104,60 0,120 -104,60 -104,-60" fill="none" stroke="#2A2A2A" stroke-width="1"/>
+        <polygon points="0,-90 78,-45 78,45 0,90 -78,45 -78,-45" fill="none" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2,3"/>
+        <polygon points="0,-60 52,-30 52,30 0,60 -52,30 -52,-30" fill="none" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2,3"/>
+        <polygon points="0,-30 26,-15 26,15 0,30 -26,15 -26,-15" fill="none" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2,3"/>
+        <!-- Axes -->
+        <line x1="0" y1="0" x2="0" y2="-120" stroke="#2A2A2A"/>
+        <line x1="0" y1="0" x2="104" y2="-60" stroke="#2A2A2A"/>
+        <line x1="0" y1="0" x2="104" y2="60" stroke="#2A2A2A"/>
+        <line x1="0" y1="0" x2="0" y2="120" stroke="#2A2A2A"/>
+        <line x1="0" y1="0" x2="-104" y2="60" stroke="#2A2A2A"/>
+        <line x1="0" y1="0" x2="-104" y2="-60" stroke="#2A2A2A"/>
+        <!-- Data polygon (Iron 100, SUDS 85, Cooldown 75, Playbook 95, Sizing 80, Revenge 60) -->
+        <polygon points="0,-120 88,-51 78,45 0,114 -83,48 -62,-36"
+                 fill="rgba(255,140,0,0.2)" stroke="#FF8C00" stroke-width="2"/>
+        <!-- Data points -->
+        <circle cx="0" cy="-120" r="4" fill="#FF8C00"/>
+        <circle cx="88" cy="-51" r="4" fill="#FF8C00"/>
+        <circle cx="78" cy="45" r="4" fill="#FF8C00"/>
+        <circle cx="0" cy="114" r="4" fill="#FF8C00"/>
+        <circle cx="-83" cy="48" r="4" fill="#FF8C00"/>
+        <circle cx="-62" cy="-36" r="4" fill="#FF4757"/>
+      </g>
+      <!-- Labels -->
+      <text x="140" y="14" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#E6E6E6" font-weight="600">IRON · 100</text>
+      <text x="265" y="76" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#E6E6E6">SUDS · 85</text>
+      <text x="265" y="212" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#E6E6E6">COOL · 75</text>
+      <text x="140" y="274" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#E6E6E6" font-weight="600">PLAY · 95</text>
+      <text x="22" y="212" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#E6E6E6">SIZE · 80</text>
+      <text x="22" y="76" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#FF4757" font-weight="600">REVNG · 60</text>
+    </svg>
+    <div>
+      <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.8;">
+        <div>🟠 <strong>ממוצע משמעת:</strong> <span class="accent mono">82/100</span></div>
+        <div>✅ <strong>Playbook & Iron</strong> - מקצועי</div>
+        <div>⚠️ <strong>Revenge (60)</strong> - הציר הכי חלש</div>
+        <div style="margin-top: 16px; padding: 10px; background: rgba(255,71,87,0.08); border-right: 3px solid var(--loss); font-size: 12px;">
+          <strong>המלצה:</strong> 3 ההפסדים האחרונים היו בתוך 2 דקות אחד מהשני. נקמה. התקן cooldown 10 דקות כפוי אחרי הפסד.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 11. ASCII SPARKLINE KPIs ============ -->
+<div class="section">
+  <div class="section-number">11</div>
+  <div class="section-tag">📊 PRO VIZ</div>
+  <h2>📈 ASCII Sparklines - גרפים טקסטואליים בכל KPI</h2>
+  <div class="desc">גרף מיני בתוך כל כרטיס KPI, מהגליפים ▁▂▃▅▆▇█. 15 שורות קוד. אפס תלויות. DNA של בלומברג. 7 הימים האחרונים בעין אחת.</div>
+
+  <div class="grid-4">
+    <div class="kpi-pro">
+      <div class="label">DAILY PNL · 7D</div>
+      <div class="value profit">+$1,240</div>
+      <div class="ascii-spark">▂▅▃▆█▇▆</div>
+      <div class="delta profit">+18% vs 7d avg</div>
+    </div>
+    <div class="kpi-pro">
+      <div class="label">WIN RATE · 7D</div>
+      <div class="value">68%</div>
+      <div class="ascii-spark">▃▅▆▇▇▆█</div>
+      <div class="delta profit">+4pp</div>
+    </div>
+    <div class="kpi-pro">
+      <div class="label">AVG R · 7D</div>
+      <div class="value accent">2.1R</div>
+      <div class="ascii-spark">▆▅▇▆▇█▇</div>
+      <div class="delta accent">+0.3R</div>
+    </div>
+    <div class="kpi-pro">
+      <div class="label">SUDS · 7D</div>
+      <div class="value warn">4.2</div>
+      <div class="ascii-spark">▂▃▂▅▆▅▅</div>
+      <div class="delta warn">מעולה (מתחת 5)</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 12. RISK GAUGE ============ -->
+<div class="section">
+  <div class="section-number">12</div>
+  <div class="section-tag">📊 PRO VIZ</div>
+  <h2>⚡ Risk Gauge - מדד סיכון חי עם מחוג פיזיקלי</h2>
+  <div class="desc">חצי עיגול. ציר X = % מהתקרה היומית שנוצל. מחוג spring-physics. מעל 70% - זוהר אדום פועם. "אתה 73% מהדרך לנעילה. תחשוב פעמיים."</div>
+
+  <div class="grid-2">
+    <div class="risk-gauge-wrap">
+      <svg width="280" height="170" viewBox="0 0 280 170">
+        <!-- Semi-circle background -->
+        <path d="M 30 150 A 110 110 0 0 1 250 150" fill="none" stroke="#2A2A2A" stroke-width="18"/>
+        <!-- Zones -->
+        <path d="M 30 150 A 110 110 0 0 1 95 50" fill="none" stroke="#00D4AA" stroke-width="18"/>
+        <path d="M 95 50 A 110 110 0 0 1 185 50" fill="none" stroke="#F59E0B" stroke-width="18"/>
+        <path d="M 185 50 A 110 110 0 0 1 250 150" fill="none" stroke="#FF4757" stroke-width="18"/>
+        <!-- Needle at 73% -->
+        <line x1="140" y1="150" x2="222" y2="78" stroke="#FF4757" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="140" cy="150" r="10" fill="#FF4757"/>
+        <circle cx="140" cy="150" r="5" fill="#0A0A0A"/>
+        <!-- Glow effect -->
+        <circle cx="222" cy="78" r="12" fill="#FF4757" opacity="0.3"/>
+      </svg>
+      <div class="risk-readout loss">73%</div>
+      <div style="font-family:var(--mono); font-size: 12px; color: var(--text-muted); letter-spacing:1px;">DAILY LOSS USED</div>
+      <div class="risk-bar-labels">
+        <span>0%</span><span>50%</span><span>100%</span>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; justify-content:center;">
+      <div style="padding: 14px; background: rgba(255,71,87,0.08); border: 1px solid var(--loss); margin-bottom: 10px;">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--loss); letter-spacing:2px;">⚠️ אזור אדום</div>
+        <div style="font-size: 15px; margin-top: 6px;">הפסדת היום <strong class="loss mono">$146</strong> מתוך תקרה <strong class="mono">$200</strong></div>
+        <div style="font-size: 13px; color: var(--text-secondary); margin-top: 8px;">
+          עוד הפסד אחד בגודל רגיל (-$80) יחצה את הקו. <strong>חשב פעמיים.</strong>
+        </div>
+      </div>
+      <div style="padding: 14px; background: var(--bg-elevated); border: 1px solid var(--border);">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--text-muted); letter-spacing:2px;">אופציות</div>
+        <div style="margin-top: 8px; font-size:13px;">
+          · הקטן גודל ב-50% לעסקה הבאה<br>
+          · סגור יום בינוני במקום יום רע<br>
+          · <span class="accent">הפעל cooldown כפוי</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 13. SETUP x TIME A/B ============ -->
+<div class="section">
+  <div class="section-number">13</div>
+  <div class="section-tag">🤖 AI</div>
+  <h2>🧪 Setup × Time Auto-A/B - ניתוח דליים אוטומטי</h2>
+  <div class="desc">סריקה לילית של dt_trades. חלוקה לדליים: סטאפ × חלון זמן. גילוי אוטומטי של "POI+FVG יורד 40% אחרי 13:00". תגית אזהרה אוטומטית כשאתה מנסה להיכנס בדלי אדום.</div>
+
+  <div class="ab-grid">
+    <div class="head"></div>
+    <div class="head">07-10</div>
+    <div class="head">10-13</div>
+    <div class="head">13-16</div>
+    <div class="head">17-19</div>
+    <div class="head">19-21</div>
+
+    <div class="row-label">POI+FVG</div>
+    <div class="cell hot">+$420<br>75%</div>
+    <div class="cell warm">+$180<br>62%</div>
+    <div class="cell cool">-$140<br>38%</div>
+    <div class="cell hot">+$310<br>71%</div>
+    <div class="cell dead">—</div>
+
+    <div class="row-label">POI+FVG+SMT⭐</div>
+    <div class="cell hot">+$600<br>88%</div>
+    <div class="cell hot">+$450<br>80%</div>
+    <div class="cell warm">+$120<br>55%</div>
+    <div class="cell hot">+$380<br>75%</div>
+    <div class="cell warm">+$90<br>60%</div>
+
+    <div class="row-label">POI+FVG+IFVG</div>
+    <div class="cell warm">+$240<br>65%</div>
+    <div class="cell hot">+$360<br>78%</div>
+    <div class="cell cool">-$80<br>40%</div>
+    <div class="cell dead">—</div>
+    <div class="cell dead">—</div>
+
+    <div class="row-label">SMT Standalone</div>
+    <div class="cell cool">-$50<br>35%</div>
+    <div class="cell warm">+$100<br>55%</div>
+    <div class="cell cool">-$120<br>30%</div>
+    <div class="cell warm">+$80<br>58%</div>
+    <div class="cell dead">—</div>
+
+    <div class="row-label">BPR+Displace</div>
+    <div class="cell warm">+$200<br>62%</div>
+    <div class="cell hot">+$340<br>74%</div>
+    <div class="cell cool">-$180<br>36%</div>
+    <div class="cell warm">+$150<br>60%</div>
+    <div class="cell dead">—</div>
+  </div>
+
+  <div class="insight-pill">
+    <span class="tag">🔥 EDGE DETECTED</span>
+    <strong>POI+FVG+SMT⭐</strong> ב-07-10 נותן <strong class="profit">88% WR</strong> ו-<strong class="profit">+$600</strong> חודשי. <strong>הגדל גודל ב-25% בדלי הזה בלבד.</strong>
+  </div>
+  <div class="insight-pill" style="background: rgba(255,71,87,0.08); border-right-color: var(--loss); margin-top: 8px;">
+    <span class="tag" style="color: var(--loss);">❌ AVOID</span>
+    <strong>SMT Standalone</strong> ב-07-10 ו-13-16 מפסיד עקבית. <strong>הסתר אותו מה-picker באותם חלונות.</strong>
+  </div>
+</div>
+
+<!-- ============ 14. BREACH ETA ============ -->
+<div class="section">
+  <div class="section-number">14</div>
+  <div class="section-tag">🤖 AI</div>
+  <h2>⏱️ Prop Firm Breach ETA - שעון breach חי</h2>
+  <div class="desc">מודל חי של 3 גבולות Lucid: trailing drawdown, min trading days, daily cap. ETA בקצב הנוכחי. "בקצב הזה אתה חוצה daily cap ב-15:47." צבעים זזים בזמן אמת.</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px; margin-bottom: 14px;">LFE05085914250007 · $49,092</div>
+
+      <div class="breach-row">
+        <div class="breach-head">
+          <div class="breach-title">Daily Cap · $500 loss</div>
+          <div class="breach-eta">ETA 18:42</div>
+        </div>
+        <div class="breach-track">
+          <div class="breach-fill safe" style="width: 25%;"></div>
+        </div>
+        <div class="breach-meta">
+          <span>-$124 / -$500</span>
+          <span>25% · בטוח</span>
+        </div>
+      </div>
+
+      <div class="breach-row">
+        <div class="breach-head">
+          <div class="breach-title">Trailing Drawdown · $2,500</div>
+          <div class="breach-eta">ETA 3 ימים</div>
+        </div>
+        <div class="breach-track">
+          <div class="breach-fill warn" style="width: 55%;"></div>
+        </div>
+        <div class="breach-meta">
+          <span>-$1,375 / -$2,500</span>
+          <span>55% · אזהרה</span>
+        </div>
+      </div>
+
+      <div class="breach-row">
+        <div class="breach-head">
+          <div class="breach-title">Min Trading Days · 10</div>
+          <div class="breach-eta">7 ימים הושלמו</div>
+        </div>
+        <div class="breach-track">
+          <div class="breach-fill safe" style="width: 70%;"></div>
+        </div>
+        <div class="breach-meta">
+          <span>7 / 10 ימים</span>
+          <span>3 ימים נותרו</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="border-color: var(--loss);">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--loss); letter-spacing:2px; margin-bottom: 14px;">LFF02585914250001 · $24,862 ⚠️</div>
+
+      <div class="breach-row">
+        <div class="breach-head">
+          <div class="breach-title">Daily Cap · $500 loss</div>
+          <div class="breach-eta" style="color: var(--loss);">ETA 15:47 · בקצב הנוכחי</div>
+        </div>
+        <div class="breach-track">
+          <div class="breach-fill danger" style="width: 73%;"></div>
+        </div>
+        <div class="breach-meta">
+          <span style="color: var(--loss);">-$365 / -$500</span>
+          <span style="color: var(--loss);">73% · קריטי</span>
+        </div>
+      </div>
+
+      <div class="breach-row">
+        <div class="breach-head">
+          <div class="breach-title">Trailing Drawdown · $1,500</div>
+          <div class="breach-eta">ETA 2 ימים</div>
+        </div>
+        <div class="breach-track">
+          <div class="breach-fill danger" style="width: 82%;"></div>
+        </div>
+        <div class="breach-meta">
+          <span style="color: var(--loss);">-$1,230 / -$1,500</span>
+          <span style="color: var(--loss);">82% · קריטי</span>
+        </div>
+      </div>
+
+      <div style="padding: 10px; background: rgba(255,71,87,0.1); border: 1px solid var(--loss); margin-top: 10px; font-size: 12px; color: var(--loss); text-align: center;">
+        <strong>⚠️ חשבון זה בסכנת breach - שקול לעצור היום</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 15. R-MULTIPLE HISTOGRAM ============ -->
+<div class="section">
+  <div class="section-number">15</div>
+  <div class="section-tag">🤖 AI</div>
+  <h2>📊 R-Multiple Histogram + Expectancy per Setup</h2>
+  <div class="desc">כל עסקה מתורגמת ל-R. היסטוגרמה: כמה עסקאות בכל bucket. expectancy לכל סטאפ (ממוצע R × WR). רואה מיד איזה סטאפ באמת מניב ומי רק מרגיש טוב.</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px; margin-bottom: 12px;">R-MULTIPLE DISTRIBUTION · 30D</div>
+      <div class="r-histogram">
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill loss" style="height: 25%;"></div></div><div class="count">3</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill loss" style="height: 50%;"></div></div><div class="count">6</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill loss" style="height: 100%;"></div></div><div class="count">12</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill loss" style="height: 40%;"></div></div><div class="count">5</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill profit" style="height: 60%;"></div></div><div class="count">7</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill profit" style="height: 90%;"></div></div><div class="count">11</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill profit" style="height: 80%;"></div></div><div class="count">10</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill profit" style="height: 50%;"></div></div><div class="count">6</div></div>
+        <div class="r-bar"><div class="bar" style="height: 100%;"><div class="fill profit" style="height: 25%;"></div></div><div class="count">3</div></div>
+      </div>
+      <div class="r-labels">
+        <div>-2R</div><div>-1.5R</div><div>-1R</div><div>-0.5R</div><div>0</div><div>+1R</div><div>+2R</div><div>+3R</div><div>+4R</div>
+      </div>
+      <div style="margin-top: 12px; font-family: var(--mono); font-size: 12px;">
+        <span class="profit">+1.42R</span> ממוצע · <span class="accent">63%</span> WR · <span class="accent">expectancy: +0.52R</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px; margin-bottom: 12px;">EXPECTANCY PER SETUP · 30D</div>
+      <div style="display:flex; flex-direction:column; gap: 10px;">
+        <div class="disc-row">
+          <div class="label mono">POI+FVG+SMT⭐</div>
+          <div class="bar"><div class="fill" style="width: 95%; background: var(--profit);"></div></div>
+          <div class="val profit">+1.85R</div>
+        </div>
+        <div class="disc-row">
+          <div class="label mono">POI+FVG</div>
+          <div class="bar"><div class="fill" style="width: 60%; background: var(--profit);"></div></div>
+          <div class="val profit">+0.72R</div>
+        </div>
+        <div class="disc-row">
+          <div class="label mono">POI+FVG+Prev</div>
+          <div class="bar"><div class="fill" style="width: 55%; background: var(--profit);"></div></div>
+          <div class="val profit">+0.68R</div>
+        </div>
+        <div class="disc-row">
+          <div class="label mono">BPR+Displace</div>
+          <div class="bar"><div class="fill" style="width: 45%; background: var(--accent);"></div></div>
+          <div class="val accent">+0.42R</div>
+        </div>
+        <div class="disc-row">
+          <div class="label mono">POI+FVG+IFVG</div>
+          <div class="bar"><div class="fill" style="width: 30%; background: var(--warn);"></div></div>
+          <div class="val warn">+0.15R</div>
+        </div>
+        <div class="disc-row">
+          <div class="label mono">SMT Standalone</div>
+          <div class="bar"><div class="fill" style="width: 20%; background: var(--loss);"></div></div>
+          <div class="val loss">-0.18R</div>
+        </div>
+      </div>
+      <div style="margin-top: 12px; padding: 10px; background: rgba(255,71,87,0.08); border-right: 3px solid var(--loss); font-size: 12px;">
+        <strong>SMT Standalone</strong> בהפסד expectancy - שקול להסיר מהספר.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 16. PATTERN MEMORY ============ -->
+<div class="section">
+  <div class="section-number">16</div>
+  <div class="section-tag">🤖 AI</div>
+  <h2>🧬 Loss-Streak Pattern Memory - זיכרון דפוסי כישלון</h2>
+  <div class="desc">זיהוי אוטומטי של רצפי הפסדים חוזרים. "3 ההפסדים האחרונים היו כולם revenge + SUDS > 6 + מחוץ ל-playbook". מוצג לפני העסקה ה-4 כמראה.</div>
+
+  <div class="pattern-alert">
+    <div class="pattern-head">
+      <div class="icon">⚠️</div>
+      <div class="title">דפוס מוכר · זיהינו דברים שעשית לפני ההפסד הקודם</div>
+    </div>
+    <div class="pattern-timeline">
+      <div class="pattern-step match">
+        <div class="num">T-3</div>
+        <div class="out loss">-$80</div>
+        <div class="tag">revenge · SUDS 7</div>
+      </div>
+      <div class="pattern-step match">
+        <div class="num">T-2</div>
+        <div class="out loss">-$120</div>
+        <div class="tag">no-setup · SUDS 8</div>
+      </div>
+      <div class="pattern-step match">
+        <div class="num">T-1</div>
+        <div class="out loss">-$150</div>
+        <div class="tag">chased · SUDS 8</div>
+      </div>
+      <div class="pattern-step" style="border-color: var(--accent); border-style: dashed;">
+        <div class="num accent">NOW</div>
+        <div class="out accent">?</div>
+        <div class="tag">SUDS 7 · 45s</div>
+      </div>
+    </div>
+    <div class="pattern-conclusion">
+      <strong>הכניסה הנוכחית מתאימה לדפוס:</strong> SUDS גבוה + זמן קצר אחרי הפסד. בעבר - 3/3 הסתיימו בהפסד.
+      <br><strong class="loss">סיכוי הצלחה היסטורי בדפוס זה: 18%.</strong>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 17. DISCORD WEBHOOK ============ -->
+<div class="section">
+  <div class="section-number">17</div>
+  <div class="section-tag killer">🎯 KILLER</div>
+  <h2>💬 Discord Webhook Daily Summary - סיכום יומי לדיסקורד</h2>
+  <div class="desc">שליחה אוטומטית בסוף יום לערוץ שלך: PnL, מספר עסקאות, טעויות, האם השבועה נשמרה, Discipline Score. 20 שורות קוד. אפס עלות. הופך את היומן הפרטי לאחריות ציבורית.</div>
+
+  <div class="discord-preview">
+    <div class="discord-header">
+      <div class="discord-avatar">נ</div>
+      <div>
+        <span class="discord-name">נהוראי Terminal</span>
+        <span class="discord-bot">APP</span>
+        <span class="discord-time">היום ב-21:47</span>
+      </div>
+    </div>
+    <div class="discord-embed">
+      <div class="title">🏁 סיכום יום · 22.12.2026</div>
+      <div style="font-size: 13px; color: #B5BAC1;">יום שישי · 3 עסקאות · 2W/1L · <span style="color:#00D4AA;">+$140 net</span></div>
+      <div class="fields">
+        <div class="field">
+          <div class="f-label">P&L היום</div>
+          <div class="f-val" style="color:#00D4AA;">+$140</div>
+        </div>
+        <div class="field">
+          <div class="f-label">Win Rate</div>
+          <div class="f-val">67%</div>
+        </div>
+        <div class="field">
+          <div class="f-label">Avg R</div>
+          <div class="f-val" style="color:#FF8C00;">+1.3R</div>
+        </div>
+        <div class="field">
+          <div class="f-label">Discipline</div>
+          <div class="f-val" style="color:#00D4AA;">82/100</div>
+        </div>
+        <div class="field">
+          <div class="f-label">Clean Streak</div>
+          <div class="f-val" style="color:#00D4AA;">14 ימים</div>
+        </div>
+        <div class="field">
+          <div class="f-label">Cards</div>
+          <div class="f-val" style="color:#F59E0B;">🟨 1</div>
+        </div>
+      </div>
+      <div style="margin-top: 12px; padding: 10px; background: #1E1F22; border-radius: 4px; font-size: 12px; color: #DBDEE1;">
+        <strong style="color:#FF8C00;">📝 תחקיר:</strong> "מחר - stops קבועים. לא לגעת בהם אחרי כניסה."
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 18. NEWS CALENDAR ============ -->
+<div class="section">
+  <div class="section-number">18</div>
+  <div class="section-tag">🔌 CONNECT</div>
+  <h2>📰 ForexFactory Calendar + Auto News Blackout</h2>
+  <div class="desc">לוח שנה כלכלי חי בפאנל הצד. חדשות אדומות (NFP, FOMC, CPI) מעלות אוטומטית את הדגל news_blackout 5 דקות לפני ו-5 אחרי. חוסם מהכניסה.</div>
+
+  <div class="news-blackout-banner">
+    🚫 NEWS BLACKOUT פעיל · FOMC Press Conference ב-15:30 · הכניסה לעסקה נעולה עד 15:35
+  </div>
+  <div class="card" style="padding: 0;">
+    <div class="news-row">
+      <div class="news-time">08:30</div>
+      <div class="news-flag">USD</div>
+      <div class="news-impact high"></div>
+      <div class="news-title">Non-Farm Payrolls</div>
+      <div class="news-forecast">forecast: +195K · prior: +227K</div>
+    </div>
+    <div class="news-row" style="background: rgba(255,71,87,0.08);">
+      <div class="news-time loss mono">15:30</div>
+      <div class="news-flag">USD</div>
+      <div class="news-impact high"></div>
+      <div class="news-title"><strong>FOMC Press Conference · ACTIVE</strong></div>
+      <div class="news-forecast loss">BLACKOUT עד 15:35</div>
+    </div>
+    <div class="news-row">
+      <div class="news-time">16:00</div>
+      <div class="news-flag">USD</div>
+      <div class="news-impact med"></div>
+      <div class="news-title">Michigan Consumer Sentiment</div>
+      <div class="news-forecast">forecast: 71.2</div>
+    </div>
+    <div class="news-row">
+      <div class="news-time">18:00</div>
+      <div class="news-flag">EUR</div>
+      <div class="news-impact low"></div>
+      <div class="news-title">ECB Member Speech</div>
+      <div class="news-forecast">—</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ POLISH: VEGAS FLIP ============ -->
+<div class="section">
+  <div class="section-number">+</div>
+  <div class="section-tag">✨ POLISH</div>
+  <h2>🎰 Vegas-Flip P&L Digits · CRT Scanlines · Monospace Crosshair</h2>
+  <div class="desc">הסיבות הקטנות שהופכות $10 ל-$10k במראה: ספרות שמתהפכות על update, scanlines עדינים כמו טרמינל ישן, cursor מונוספייס שמדפיס קואורדינטות על hover.</div>
+
+  <div class="grid-3">
+    <div class="vegas-tile changed">
+      <div style="font-family:var(--mono); font-size:11px; color: var(--text-muted);">LIVE PNL</div>
+      <div style="font-family:var(--mono); font-size:28px; font-weight: 700; color: var(--profit);">+$1,247.12</div>
+      <div style="font-family:var(--mono); font-size:10px; color: var(--text-muted);">↑ מתהפך על כל update</div>
+    </div>
+    <div class="crt-demo">
+      <div style="font-family:var(--mono); font-size:11px; color: var(--text-muted);">CRT SCANLINES</div>
+      <div style="font-family:var(--mono); font-size:28px; color: var(--accent);">01001100</div>
+      <div style="font-family:var(--mono); font-size:10px; color: var(--text-muted);">↑ שכבת scanlines של 1px</div>
+    </div>
+    <div class="card" style="cursor:crosshair;">
+      <div style="font-family:var(--mono); font-size:11px; color: var(--text-muted);">CROSSHAIR CURSOR</div>
+      <div style="font-family:var(--mono); font-size:28px; color: var(--info);">x: 142 y: 087</div>
+      <div style="font-family:var(--mono); font-size:10px; color: var(--text-muted);">↑ עבור עליי - הקואורדינטות נדפסות</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SUMMARY & DECISION ============ -->
+<div class="section" style="border-color: var(--accent);">
+  <div class="section-number" style="background: var(--profit);">END</div>
+  <div class="section-tag signature">📋 בחר מה לבנות</div>
+  <h2>🎯 17 הפיצ'רים · סדר יישום מומלץ</h2>
+  <div class="desc">כל פיצ'ר סומן ב-בייג' עם מספר. תגיד לי אילו לבנות ובאיזה סדר.</div>
+
+  <div class="summary-grid">
+    <div class="summary-card">
+      <div class="title">שלב 1 · DISCIPLINE CORE (היום)</div>
+      <div class="list">
+        <strong>01</strong> Morning Oath Lock<br>
+        <strong>02</strong> Tilt Detector<br>
+        <strong>03</strong> EOD Debrief<br>
+        <strong>04</strong> Clean Sheet Counter<br>
+        <strong>05</strong> Discipline Score<br>
+        <strong>06</strong> Yellow/Red Cards
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="title">שלב 2 · PRO VIZ</div>
+      <div class="list">
+        <strong>08</strong> Polar Clock<br>
+        <strong>09</strong> Day×Hour Heatmap<br>
+        <strong>10</strong> Discipline Radar<br>
+        <strong>11</strong> ASCII Sparklines<br>
+        <strong>12</strong> Risk Gauge
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="title">שלב 3 · INTELLIGENCE</div>
+      <div class="list">
+        <strong>13</strong> Setup×Time A/B<br>
+        <strong>14</strong> Breach ETA<br>
+        <strong>15</strong> R-Histogram<br>
+        <strong>16</strong> Pattern Memory
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="title">שלב 4 · CONNECTED</div>
+      <div class="list">
+        <strong>17</strong> Discord Webhook 🎯<br>
+        <strong>18</strong> News Calendar
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="title">שלב 5 · SIGNATURE MOVE</div>
+      <div class="list">
+        <strong>07</strong> Flight Recorder 🎬<br>
+        <em style="color:var(--text-muted);">(הכי מרשים, הכי מורכב)</em>
+      </div>
+    </div>
+    <div class="summary-card">
+      <div class="title">שלב 6 · POLISH</div>
+      <div class="list">
+        Vegas-flip digits<br>
+        CRT scanlines<br>
+        Monospace crosshair<br>
+        Vim keymap<br>
+        Voice control
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// Heatmap generator
+(function() {
+  const grid = document.getElementById('hmgrid');
+  if (!grid) return;
+  const vals = [
+    // 7 days x 24 hours - mock realistic PnL
+    [0,0,0,0,0,0,0,15,80,120,90,60,-30,-60,-20,40,0,80,100,60,30,0,0,0],
+    [0,0,0,0,0,0,0,40,100,180,140,80,10,-40,-10,60,0,100,120,70,20,0,0,0],
+    [0,0,0,0,0,0,0,60,140,240,200,110,-20,-80,-50,30,0,110,130,80,40,0,0,0],
+    [0,0,0,0,0,0,0,80,160,280,220,140,0,-50,-30,70,0,130,150,100,50,0,0,0],
+    [0,0,0,0,0,0,0,50,120,200,160,90,-10,-70,-40,50,0,90,110,65,25,0,0,0],
+    [0,0,0,0,0,0,0,20,60,100,80,40,-15,-30,-10,30,0,60,80,45,15,0,0,0],
+    [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+  ];
+  for (let d = 0; d < 7; d++) {
+    for (let h = 0; h < 24; h++) {
+      const v = vals[d][h];
+      const cell = document.createElement('div');
+      cell.className = 'heatmap-cell';
+      if (v === 0) {
+        cell.style.background = '#141414';
+      } else if (v > 0) {
+        const op = Math.min(0.9, v / 280);
+        cell.style.background = `rgba(0, 212, 170, ${op})`;
+      } else {
+        const op = Math.min(0.8, Math.abs(v) / 100);
+        cell.style.background = `rgba(255, 71, 87, ${op})`;
+      }
+      cell.title = `${['א','ב','ג','ד','ה','ו','ש'][d]} · ${h}:00 · ${v > 0 ? '+' : ''}$${v}`;
+      grid.appendChild(cell);
+    }
+  }
+})();
+</script>
+
+</body>
+</html>
