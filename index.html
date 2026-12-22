@@ -924,7 +924,8 @@ section { margin-bottom: 40px; padding-top: 10px; }
 
 <script>
 // ===== CONSTANTS =====
-const SYNC_URL = 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/takeprofit_trades.json';
+// Data fetched via Cloudflare Worker (authenticated proxy to private GitHub repo)
+const SYNC_URL = 'https://trading-data-proxy.neoray-finance.workers.dev/takeprofit';
 const POINT_VALUE = { MNQ:2, MES:5, MGC:10, MCL:100, NQ:20, ES:50, GC:100 };
 
 // Map Tradovate contract IDs to symbol roots. The sample data shows 4706770 is MNQ.
@@ -2247,9 +2248,8 @@ function calJumpTo(dateKey) {
 }
 
 // ===== NEWS TAB =====
-// Proxy via your trading-journal-data repo (GitHub Action refreshes hourly)
-// because ForexFactory blocks CORS from browser
-const NEWS_URL = 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/news_calendar.json';
+// Via Cloudflare Worker (private repo + GitHub Action refreshes hourly)
+const NEWS_URL = 'https://trading-data-proxy.neoray-finance.workers.dev/news';
 let _newsFilter = 'week';
 let _newsData = [];
 let _newsLastFetch = 0;
