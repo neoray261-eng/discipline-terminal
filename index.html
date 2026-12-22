@@ -1343,32 +1343,44 @@ function renderOath() {
 }
 
 function openSignOath() {
-  $('oathSignPreview').innerHTML = OATH_VOWS.map((v, i) =>
-    `<div style="padding:6px 0;"><strong style="color:var(--accent);">${i+1}.</strong> ${v.text}</div>`
-  ).join('');
-  $('oathSignInput').value = LS.get('dt_oath_last_signature', '');
-  $('oathSignModal').style.display = 'block';
-  setTimeout(() => $('oathSignInput').focus(), 100);
-  // Belt-and-suspenders: re-wire the confirm button each open via addEventListener
-  const btn = $('btnConfirmSign');
-  if (btn) {
-    const fresh = btn.cloneNode(true);
-    btn.parentNode.replaceChild(fresh, btn);
-    fresh.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); confirmSignOath(); });
-  }
+  // Native prompt — bulletproof, no modal/DOM/z-index/listener issues
+  const vowsText = OATH_VOWS.map((v, i) => `${i+1}. ${v.text}`).join('\n');
+  const last = LS.get('dt_oath_last_signature', '');
+  const sig = window.prompt(
+    'שבועת היום:\n\n' + vowsText + '\n\n────────────\nהכנס חתימה (שם או ראשי תיבות, לפחות 2 תווים):',
+    last
+  );
+  if (sig === null) return; // user cancelled
+  const clean = String(sig).trim();
+  if (clean.length < 2) { alert('חתימה חייבת להיות לפחות 2 תווים.'); return; }
+  const o = _loadOath();
+  o.signed = true;
+  o.signature = clean;
+  o.history.push({ oathIdx: null, action: 'signed', ts: Date.now(), signature: clean });
+  _saveOath(o);
+  LS.set('dt_oath_last_signature', clean);
+  const modal = $('oathSignModal'); if (modal) modal.style.display = 'none';
+  renderOath();
+  alert('✓ נחתם ונעל ליום · חתימה: ' + clean);
 }
 
 function confirmSignOath() {
-  const sig = $('oathSignInput').value.trim();
-  if (!sig || sig.length < 2) { alert('הכנס חתימה (לפחות 2 תווים)'); return; }
-  const o = _loadOath();
-  o.signed = true;
-  o.signature = sig;
-  o.history.push({ oathIdx: null, action: 'signed', ts: Date.now(), signature: sig });
-  _saveOath(o);
-  LS.set('dt_oath_last_signature', sig); // remember for next time
-  $('oathSignModal').style.display = 'none';
-  renderOath();
+  // Kept for backwards compat with the (hidden) modal form — delegates to native prompt flow
+  const inputEl = $('oathSignInput');
+  const sig = inputEl ? inputEl.value.trim() : '';
+  if (sig.length >= 2) {
+    const o = _loadOath();
+    o.signed = true;
+    o.signature = sig;
+    o.history.push({ oathIdx: null, action: 'signed', ts: Date.now(), signature: sig });
+    _saveOath(o);
+    LS.set('dt_oath_last_signature', sig);
+    const modal = $('oathSignModal'); if (modal) modal.style.display = 'none';
+    renderOath();
+    return;
+  }
+  // Fallback: use native prompt
+  openSignOath();
 }
 
 let _breakingOathIdx = null;
