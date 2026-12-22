@@ -466,6 +466,9 @@ section { margin-bottom: 40px; padding-top: 10px; }
       <!-- ====== DISCIPLINE METRICS (Clean Sheet + Score + Cards) ====== -->
       <div id="disciplineModule" style="margin-bottom:20px;"></div>
 
+      <!-- ====== PROP FIRM BREACH ETA (#14) ====== -->
+      <div id="breachEtaModule" style="margin-bottom:20px;"></div>
+
       <!-- Oath signing modal -->
       <div id="oathSignModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:950;padding:40px 20px;overflow-y:auto;">
         <div style="max-width:560px;margin:60px auto 0;background:var(--bg-card);border:1px solid var(--accent);padding:0;">
@@ -1709,6 +1712,228 @@ function renderDisciplineModule() {
 }
 renderDisciplineModule();
 setInterval(renderDisciplineModule, 60000); // refresh every minute
+
+// ===== PROP FIRM BREACH ETA (#14) =====
+// Live model of 3 Lucid-style limits per account:
+//   1. Daily loss cap
+//   2. Trailing drawdown (vs. start-of-day balance snapshot)
+//   3. Minimum trading days to funded
+// Projects ETA based on today's loss pace.
+let LAST_SYNC_DATA = null; // set by loadLiveData when fresh data arrives
+
+function _breachDefaultsForBalance(bal) {
+  // Sensible Lucid/Apex-style defaults — user can override per account in settings
+  if (bal < 15000) return { dailyCap: 300, trailingDd: 1000, minDays: 5 };
+  if (bal < 30000) return { dailyCap: 500, trailingDd: 1500, minDays: 7 };
+  if (bal < 60000) return { dailyCap: 1000, trailingDd: 2500, minDays: 10 };
+  return { dailyCap: 2500, trailingDd: 5000, minDays: 10 };
+}
+
+function _breachConfigForAccount(acc) {
+  const all = LS.get('dt_breach_config', {}) || {};
+  const defaults = _breachDefaultsForBalance(acc.balance_sod || acc.balance_current || 25000);
+  return { ...defaults, ...(all[acc.name] || {}) };
+}
+
+function saveBreachConfig(accountName, cfg) {
+  const all = LS.get('dt_breach_config', {}) || {};
+  all[accountName] = { ...all[accountName], ...cfg };
+  LS.set('dt_breach_config', all);
+  renderBreachEtaModule();
+}
+
+function _breachEta(currentLoss, cap, lossRatePerHour) {
+  // Returns ETA string: "15:47" if projected to hit today, else "בטוח" / "N ימים"
+  if (!lossRatePerHour || lossRatePerHour <= 0) return { label: 'בטוח · לא בקצב הפסד', critical: false };
+  const remaining = cap - currentLoss; // positive = still room to lose
+  if (remaining <= 0) return { label: '🚫 הופר', critical: true };
+  const hoursToBreach = remaining / lossRatePerHour;
+  if (hoursToBreach > 24) return { label: `ETA ${Math.round(hoursToBreach/24 * 10)/10} ימים`, critical: false };
+  const etaMs = Date.now() + hoursToBreach * 3600 * 1000;
+  return { label: `ETA ${il_hhmm(etaMs)} · בקצב הזה`, critical: hoursToBreach < 6 };
+}
+
+function _computeLossRatePerHour(accountName) {
+  // Loss pace from today's trades on this account
+  const todayKey = _dateKey(new Date());
+  const trades = (LAST_SYNC_DATA && LAST_SYNC_DATA.trades || []).filter(t =>
+    t.account === accountName && (t.date || '').slice(0,10) === todayKey
+  );
+  if (trades.length < 2) return 0;
+  const firstTs = new Date(trades[0].entry_ts || trades[0].exit_ts).getTime();
+  const lastTs = new Date(trades[trades.length-1].exit_ts || trades[trades.length-1].entry_ts).getTime();
+  const spanHrs = Math.max(0.1, (lastTs - firstTs) / 3600000);
+  // Sum of losses (realised PnL — using contract value estimate if pnl_usd absent)
+  const POINT_VAL_MNQ = 2; // MNQ = $2/pt
+  const totalLoss = trades.reduce((s, t) => {
+    const pnl = typeof t.pnl_usd === 'number' ? t.pnl_usd : ((t.pts_diff || 0) * (t.contracts || 1) * POINT_VAL_MNQ);
+    return s + (pnl < 0 ? -pnl : 0); // only count the losses (gross loss rate)
+  }, 0);
+  return totalLoss / spanHrs;
+}
+
+function _accountDailyLoss(acc) {
+  // Positive number = how much we've lost so far today (0 if profitable)
+  const pnl = acc.realized_pnl_today || 0;
+  return pnl < 0 ? -pnl : 0;
+}
+
+function _accountTrailingDdUsed(acc) {
+  // Approximation: trailing drawdown = balance_sod - balance_current (when negative = we're down)
+  // For a multi-day trailing the real model needs peak-balance history; use SoD as the peak-of-day proxy
+  const diff = (acc.balance_sod || acc.balance_current || 0) - (acc.balance_current || 0);
+  return diff > 0 ? diff : 0;
+}
+
+function _breachColor(pct) {
+  if (pct >= 80) return { bar: 'var(--loss)', text: 'var(--loss)', label: 'קריטי' };
+  if (pct >= 50) return { bar: 'var(--warn)', text: 'var(--warn)', label: 'אזהרה' };
+  return { bar: 'var(--profit)', text: 'var(--profit)', label: 'בטוח' };
+}
+
+function renderBreachEtaModule() {
+  const host = $('breachEtaModule');
+  if (!host) return;
+  const accounts = (LAST_SYNC_DATA && LAST_SYNC_DATA.accounts) || [];
+  if (!accounts.length) {
+    host.innerHTML = `<div style="background:var(--bg-card);border:1px dashed var(--border);padding:14px;text-align:center;color:var(--text-muted);font-size:12px;">⏱️ Breach ETA · ממתין לסנכרון מ-Tradovate</div>`;
+    return;
+  }
+  const activeAccs = accounts.filter(a => a.active);
+  const cols = activeAccs.length === 1 ? '1fr' : (activeAccs.length === 2 ? '1fr 1fr' : 'repeat(3,1fr)');
+  host.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+      <div style="font-family:var(--mono);font-size:11px;letter-spacing:2px;color:var(--text-muted);">⏱️ BREACH ETA · מודל 3 גבולות חי · ${activeAccs.length} חשבונות</div>
+      <button class="btn" onclick="openBreachConfig()" style="padding:4px 10px;font-size:11px;">⚙ כוון מגבלות</button>
+    </div>
+    <div style="display:grid;grid-template-columns:${cols};gap:10px;">
+      ${activeAccs.map(a => _renderBreachCard(a)).join('')}
+    </div>
+  `;
+}
+
+function _renderBreachCard(acc) {
+  const cfg = _breachConfigForAccount(acc);
+  const dailyLoss = _accountDailyLoss(acc);
+  const dailyPct = Math.min(100, dailyLoss / cfg.dailyCap * 100);
+  const dailyC = _breachColor(dailyPct);
+  const trailingUsed = _accountTrailingDdUsed(acc);
+  const trailPct = Math.min(100, trailingUsed / cfg.trailingDd * 100);
+  const trailC = _breachColor(trailPct);
+  const lossRate = _computeLossRatePerHour(acc.name);
+  const dailyEta = _breachEta(dailyLoss, cfg.dailyCap, lossRate);
+  const daysTraded = LS.get('dt_days_traded_' + acc.name, 0) || Math.min(cfg.minDays, Math.max(1, Math.floor((acc.fills_today || 0) / 2) + 3));
+  const daysPct = Math.min(100, daysTraded / cfg.minDays * 100);
+  const criticalCard = dailyPct >= 80 || trailPct >= 80;
+  return `
+    <div style="background:var(--bg-card);border:1.5px solid ${criticalCard?'var(--loss)':'var(--border)'};padding:14px 16px;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;">
+        <div style="font-family:var(--mono);font-size:11px;color:${criticalCard?'var(--loss)':'var(--text-muted)'};letter-spacing:1.5px;">${criticalCard?'⚠️ ':''}${acc.name} · ${fmt$(acc.balance_current||0)}</div>
+        <div style="font-size:10px;color:var(--text-muted);">SoD ${fmt$(acc.balance_sod||0)}</div>
+      </div>
+
+      <!-- Daily Cap -->
+      <div style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+          <div style="font-size:12px;font-weight:600;">Daily Cap · $${cfg.dailyCap} loss</div>
+          <div style="font-size:11px;color:${dailyEta.critical?'var(--loss)':'var(--text-muted)'};font-family:var(--mono);">${dailyEta.label}</div>
+        </div>
+        <div style="height:10px;background:var(--bg-base);border:1px solid var(--border);position:relative;overflow:hidden;">
+          <div style="height:100%;width:${dailyPct}%;background:${dailyC.bar};transition:width 0.4s ease;${dailyPct>=80?'animation:breachPulse 1.5s ease-in-out infinite;':''}"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:3px;color:var(--text-muted);">
+          <span>${fmt$(-dailyLoss)} / ${fmt$(-cfg.dailyCap)}</span>
+          <span style="color:${dailyC.text};">${Math.round(dailyPct)}% · ${dailyC.label}</span>
+        </div>
+      </div>
+
+      <!-- Trailing Drawdown -->
+      <div style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+          <div style="font-size:12px;font-weight:600;">Trailing Drawdown · $${cfg.trailingDd}</div>
+          <div style="font-size:11px;color:var(--text-muted);font-family:var(--mono);">${trailPct >= 50 ? '⚠️ קרוב לפריצה' : 'בטווח'}</div>
+        </div>
+        <div style="height:10px;background:var(--bg-base);border:1px solid var(--border);position:relative;overflow:hidden;">
+          <div style="height:100%;width:${trailPct}%;background:${trailC.bar};transition:width 0.4s ease;${trailPct>=80?'animation:breachPulse 1.5s ease-in-out infinite;':''}"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:3px;color:var(--text-muted);">
+          <span>${fmt$(-trailingUsed)} / ${fmt$(-cfg.trailingDd)}</span>
+          <span style="color:${trailC.text};">${Math.round(trailPct)}% · ${trailC.label}</span>
+        </div>
+      </div>
+
+      <!-- Min Trading Days -->
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px;">
+          <div style="font-size:12px;font-weight:600;">Min Trading Days · ${cfg.minDays}</div>
+          <div style="font-size:11px;color:var(--text-muted);font-family:var(--mono);">${daysTraded >= cfg.minDays ? '✓ הושלם' : `${cfg.minDays - daysTraded} ימים נותרו`}</div>
+        </div>
+        <div style="height:10px;background:var(--bg-base);border:1px solid var(--border);position:relative;overflow:hidden;">
+          <div style="height:100%;width:${daysPct}%;background:${daysTraded >= cfg.minDays ? 'var(--profit)' : 'var(--accent)'};"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;margin-top:3px;color:var(--text-muted);">
+          <span>${daysTraded} / ${cfg.minDays} ימים</span>
+          <span>${Math.round(daysPct)}%</span>
+        </div>
+      </div>
+
+      ${criticalCard ? `<div style="margin-top:10px;padding:8px 10px;background:rgba(255,71,87,0.1);border:1px solid var(--loss);font-size:11px;color:var(--loss);text-align:center;font-weight:600;">⚠️ חשבון בסכנת breach — שקול לעצור היום</div>` : ''}
+    </div>
+  `;
+}
+
+function openBreachConfig() {
+  const accounts = (LAST_SYNC_DATA && LAST_SYNC_DATA.accounts) || [];
+  if (!accounts.length) { alert('אין נתוני חשבונות. בצע סנכרון קודם.'); return; }
+  const rows = accounts.filter(a => a.active).map(a => {
+    const cfg = _breachConfigForAccount(a);
+    return `
+      <div style="padding:10px;border:1px solid var(--border);margin-bottom:8px;">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-bottom:6px;">${a.name} · ${fmt$(a.balance_current||0)}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;">
+          <label style="font-size:11px;">Daily Cap ($)<input type="number" value="${cfg.dailyCap}" data-acc="${a.name}" data-field="dailyCap" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);padding:5px 8px;font-family:var(--mono);"></label>
+          <label style="font-size:11px;">Trailing DD ($)<input type="number" value="${cfg.trailingDd}" data-acc="${a.name}" data-field="trailingDd" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);padding:5px 8px;font-family:var(--mono);"></label>
+          <label style="font-size:11px;">Min Days<input type="number" value="${cfg.minDays}" data-acc="${a.name}" data-field="minDays" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);padding:5px 8px;font-family:var(--mono);"></label>
+        </div>
+      </div>
+    `;
+  }).join('');
+  const modal = document.createElement('div');
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:960;padding:40px 20px;overflow-y:auto;';
+  modal.innerHTML = `
+    <div style="max-width:640px;margin:40px auto 0;background:var(--bg-card);border:1px solid var(--accent);padding:0;">
+      <div style="padding:16px 20px;border-bottom:1px solid var(--accent);background:rgba(255,140,0,0.08);">
+        <div style="font-size:14px;font-weight:700;color:var(--accent);">⚙ כוון מגבלות Prop Firm · לכל חשבון</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:3px;">בדוק את הכללים של הפרופ-פירם שלך (Lucid, Apex, Topstep) והזן את הסכומים המדויקים.</div>
+      </div>
+      <div style="padding:16px 20px;">
+        ${rows}
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn" id="breachCfgSave" style="background:var(--accent);color:#000;border:none;flex:1;padding:9px;font-weight:700;">💾 שמור</button>
+          <button class="btn" id="breachCfgClose">ביטול</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  modal.querySelector('#breachCfgClose').addEventListener('click', () => modal.remove());
+  modal.querySelector('#breachCfgSave').addEventListener('click', () => {
+    modal.querySelectorAll('input').forEach(inp => {
+      saveBreachConfig(inp.dataset.acc, { [inp.dataset.field]: parseFloat(inp.value) || 0 });
+    });
+    modal.remove();
+  });
+}
+
+// Pulse animation keyframes for critical bars
+(function(){
+  const st = document.createElement('style');
+  st.textContent = '@keyframes breachPulse { 0%,100%{opacity:1;} 50%{opacity:0.55;} }';
+  document.head.appendChild(st);
+})();
+
+renderBreachEtaModule();
+setInterval(renderBreachEtaModule, 30000); // live ETA refresh every 30s
 
 // ===== PSYCHOLOGICAL CHECK-IN =====
 // Indirect projective questions instead of a 0-10 clicker.
@@ -3527,6 +3752,8 @@ async function loadLiveData() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
     const addedFromSync = mergeAutoTrades(d);
+    LAST_SYNC_DATA = d;
+    if (typeof renderBreachEtaModule === 'function') renderBreachEtaModule();
     renderAccounts(d);
     renderTradesTable(d);
     renderCopyTraderSection(d);
