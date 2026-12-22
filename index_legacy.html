@@ -1,0 +1,2679 @@
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<title>Discipline Terminal · Nehorai</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230A0E17' rx='6'/><path d='M 16 3.5 L 28.5 16 L 16 28.5 L 3.5 16 Z' fill='none' stroke='%2300D9A3' stroke-width='2.2'/><path d='M 10 16 L 14.5 20.5 L 22 12' stroke='%2300D9A3' stroke-width='3.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #0A0E17; --panel: #121826; --panel-hi: #1A2033;
+    --border: #1F2536; --line: #2B324A;
+    --text: #E4E7EB; --dim: #A0A6B4; --muted: #5B6274;
+    --bull: #00D9A3; --bear: #FF5C7A; --bpr: #B794F6;
+    --star: #FFB454; --info: #4FC3F7;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: 'Assistant', -apple-system, sans-serif; direction: rtl; }
+  a { color: var(--info); }
+  button { font-family: inherit; cursor: pointer; }
+  input, select, textarea { font-family: inherit; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+
+  /* Header + Nav */
+  header { border-bottom: 1px solid var(--border); background: linear-gradient(180deg, #131826, var(--bg));
+    position: sticky; top: 0; z-index: 100; }
+  .header-inner { max-width: 1280px; margin: 0 auto; padding: 14px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 3px;
+    color: var(--muted); }
+  .brand h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand h1 span { color: var(--bull); }
+  .status-badges { display: flex; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .badge { padding: 4px 10px; border-radius: 100px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--dim); letter-spacing: 1px; }
+  .badge.ok { color: var(--bull); border-color: rgba(0,217,163,0.4); background: rgba(0,217,163,0.06); }
+  .badge.warn { color: var(--star); border-color: rgba(255,180,84,0.4); background: rgba(255,180,84,0.06); }
+  .badge.bad  { color: var(--bear); border-color: rgba(255,92,122,0.4); background: rgba(255,92,122,0.06); }
+  .badge .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-left: 6px;
+    vertical-align: middle; }
+  .badge.ok .dot { background: var(--bull); box-shadow: 0 0 6px var(--bull); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+
+  nav.tabs { max-width: 1280px; margin: 0 auto; padding: 0 20px; display: flex; gap: 4px;
+    overflow-x: auto; }
+  nav.tabs button { padding: 12px 20px; border: none; background: transparent; color: var(--muted);
+    font-size: 13px; font-weight: 600; border-bottom: 2px solid transparent;
+    letter-spacing: 0.5px; }
+  nav.tabs button:hover { color: var(--text); }
+  nav.tabs button.active { color: var(--bull); border-bottom-color: var(--bull); }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 80px; }
+  section.tab { display: none; }
+  section.tab.active { display: block; }
+
+  h2.section-title { font-size: 14px; font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 3px; color: var(--muted); text-transform: uppercase;
+    margin: 20px 0 12px; display: flex; align-items: center; gap: 12px; }
+  h2.section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* Cards */
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    padding: 18px 20px; margin-bottom: 12px; }
+  .card.hi { background: var(--panel-hi); }
+  .card.ok  { border-color: rgba(0,217,163,0.35); background: rgba(0,217,163,0.05); }
+  .card.warn{ border-color: rgba(255,180,84,0.35); background: rgba(255,180,84,0.05); }
+  .card.bad { border-color: rgba(255,92,122,0.4);  background: rgba(255,92,122,0.06); }
+
+  .grid { display: grid; gap: 12px; }
+  .grid-2 { grid-template-columns: 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .grid-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  @media (max-width: 900px) { .grid-3, .grid-4 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 600px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+
+  .stat { display: flex; flex-direction: column; gap: 4px; }
+  .stat .label { font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    letter-spacing: 2px; color: var(--muted); text-transform: uppercase; }
+  .stat .value { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 600;
+    color: var(--text); }
+  .stat.pos .value { color: var(--bull); }
+  .stat.neg .value { color: var(--bear); }
+  .stat.hi  .value { color: var(--star); }
+  .stat .sub { font-size: 11px; color: var(--dim); }
+
+  /* Big status */
+  .day-status { padding: 22px 24px; border-radius: 10px; text-align: center; margin-bottom: 20px; }
+  .day-status .top { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 3px;
+    text-transform: uppercase; margin-bottom: 8px; }
+  .day-status .main { font-size: 26px; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 4px; }
+  .day-status .sub  { font-size: 13px; opacity: 0.85; }
+  .day-status.trading { background: rgba(0,217,163,0.08); border: 1.5px solid var(--bull); }
+  .day-status.trading .top, .day-status.trading .main { color: var(--bull); }
+  .day-status.waiting { background: rgba(255,180,84,0.08); border: 1.5px solid var(--star); }
+  .day-status.waiting .top, .day-status.waiting .main { color: var(--star); }
+  .day-status.locked  { background: rgba(255,92,122,0.10); border: 1.5px solid var(--bear); }
+  .day-status.locked  .top, .day-status.locked .main { color: var(--bear); }
+
+  /* Forms */
+  .form-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  .form-row label { min-width: 130px; color: var(--dim); font-size: 13px; }
+  .form-row input, .form-row select, .form-row textarea {
+    flex: 1; padding: 9px 12px; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); font-size: 14px; }
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+    outline: none; border-color: var(--bull); }
+  textarea { resize: vertical; min-height: 60px; font-family: inherit; }
+  .btn { padding: 10px 20px; background: var(--bull); color: var(--bg); border: none;
+    border-radius: 6px; font-weight: 700; font-size: 14px; letter-spacing: 0.5px; }
+  .btn:hover { opacity: 0.9; }
+  .btn:disabled { background: var(--muted); color: var(--dim); cursor: not-allowed; opacity: 0.5; }
+  .btn.ghost { background: transparent; border: 1px solid var(--border); color: var(--dim); }
+  .btn.bad { background: var(--bear); color: white; }
+  .btn.small { padding: 6px 12px; font-size: 12px; }
+
+  /* Checklist */
+  .checklist { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  .check-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+    user-select: none; }
+  .check-item:hover { background: var(--panel-hi); }
+  .check-item.checked { border-color: var(--bull); background: rgba(0,217,163,0.05); }
+  .check-item .box { width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .check-item.checked .box { background: var(--bull); border-color: var(--bull); color: var(--bg); }
+  .check-item.checked .box::before { content: '✓'; font-weight: 900; font-size: 14px; }
+  .check-item .text { flex: 1; font-size: 14px; }
+  .check-item .why { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* Table */
+  table.data { width: 100%; border-collapse: collapse; }
+  table.data th, table.data td { padding: 10px 12px; border-bottom: 1px solid var(--border);
+    text-align: right; font-size: 13px; }
+  table.data th { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 1.5px;
+    color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  table.data tbody tr:hover { background: var(--panel-hi); cursor: pointer; }
+  table.data .pos { color: var(--bull); font-weight: 600; }
+  table.data .neg { color: var(--bear); font-weight: 600; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 100px; font-size: 10px;
+    font-family: 'JetBrains Mono', monospace; letter-spacing: 1px; margin: 1px; }
+  .tag.a { background: rgba(0,217,163,0.15); color: var(--bull); }
+  .tag.b { background: rgba(255,180,84,0.15); color: var(--star); }
+  .tag.c { background: rgba(255,92,122,0.15); color: var(--bear); }
+  .tag.bot { background: rgba(183,148,246,0.15); color: var(--bpr); }
+  .tag.manual { background: rgba(79,195,247,0.15); color: var(--info); }
+  .tag.mistake { background: rgba(255,92,122,0.10); color: var(--bear); border: 1px solid rgba(255,92,122,0.3); }
+
+  /* Suds scale */
+  .suds-scale { display: flex; gap: 6px; margin: 12px 0; }
+  .suds-scale button { flex: 1; padding: 12px 0; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--dim); font-family: 'JetBrains Mono', monospace;
+    font-size: 14px; font-weight: 600; }
+  .suds-scale button.selected { border-color: var(--bull); background: rgba(0,217,163,0.1);
+    color: var(--bull); }
+  .suds-scale button:hover:not(.selected) { border-color: var(--dim); color: var(--text); }
+
+  /* Playbook cards */
+  .playbook-card { padding: 14px 18px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; margin-bottom: 10px; cursor: pointer; transition: all 0.15s; }
+  .playbook-card:hover { border-color: var(--bull); background: var(--panel-hi); }
+  .playbook-card.selected { border-color: var(--bull); background: rgba(0,217,163,0.08); }
+  .playbook-card .name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+  .playbook-card .criteria { font-size: 12px; color: var(--dim); }
+  .playbook-card .risk-tier { float: left; font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; color: var(--star); font-weight: 700; }
+
+  /* Chart / bar */
+  .progress { width: 100%; height: 8px; background: var(--panel); border-radius: 4px; overflow: hidden;
+    margin: 8px 0; }
+  .progress-bar { height: 100%; background: var(--bull); transition: width 0.5s; }
+  .progress-bar.warn { background: var(--star); }
+  .progress-bar.bad { background: var(--bear); }
+
+  .hbar { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; }
+  .hbar .lbl { min-width: 80px; color: var(--dim); }
+  .hbar .bar-wrap { flex: 1; background: var(--panel); height: 20px; border-radius: 3px; position: relative; overflow: hidden; }
+  .hbar .bar { height: 100%; background: var(--bull); }
+  .hbar .bar.neg { background: var(--bear); }
+  .hbar .val { min-width: 60px; font-family: 'JetBrains Mono', monospace; text-align: left; }
+
+  /* Cooldown modal */
+  .cooldown-alert { background: rgba(255,92,122,0.10); border: 2px solid var(--bear);
+    border-radius: 10px; padding: 18px 22px; margin-bottom: 16px; text-align: center; }
+  .cooldown-alert .icon { font-size: 32px; margin-bottom: 8px; }
+  .cooldown-alert .title { font-weight: 800; color: var(--bear); font-size: 18px; margin-bottom: 4px; }
+  .cooldown-alert .timer { font-family: 'JetBrains Mono', monospace; font-size: 32px; color: var(--bear);
+    font-weight: 700; margin: 12px 0; }
+
+  /* Small tag/pill */
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 100px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; margin: 2px; }
+  .pill.ok { color: var(--bull); border-color: rgba(0,217,163,0.35); }
+  .pill.bad { color: var(--bear); border-color: rgba(255,92,122,0.35); }
+
+  .empty-hint { text-align: center; color: var(--muted); font-size: 13px; padding: 40px 20px; }
+  .empty-hint strong { color: var(--dim); }
+
+  /* Modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 200;
+    display: none; align-items: center; justify-content: center; padding: 20px; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 24px; max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; }
+  .modal h3 { margin: 0 0 16px; font-size: 18px; }
+  .modal .close { float: left; background: transparent; border: none; color: var(--muted);
+    font-size: 24px; cursor: pointer; }
+
+  /* Tag picker */
+  .tag-picker { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .tag-picker .t { padding: 6px 12px; border: 1px solid var(--border); border-radius: 100px;
+    background: var(--panel); color: var(--dim); font-size: 12px; cursor: pointer;
+    font-family: 'JetBrains Mono', monospace; letter-spacing: 0.5px; }
+  .tag-picker .t.on { border-color: var(--bear); background: rgba(255,92,122,0.1); color: var(--bear); }
+
+  /* AI coach card */
+  .coach-card { background: linear-gradient(180deg, rgba(183,148,246,0.08), rgba(183,148,246,0));
+    border: 1px solid rgba(183,148,246,0.3); border-radius: 10px; padding: 18px 20px; }
+  .coach-card .h { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 2px;
+    color: var(--bpr); text-transform: uppercase; margin-bottom: 10px; }
+  .coach-card .body { font-size: 14px; line-height: 1.6; }
+
+  .helper { color: var(--muted); font-size: 11px; margin-top: 4px; }
+
+  /* ═══════════════════ SCREENSHOT SUPPORT ═══════════════════ */
+  .shot-drop {
+    border: 2px dashed var(--border); border-radius: 8px;
+    padding: 20px; text-align: center; cursor: pointer;
+    color: var(--muted); font-size: 13px; transition: all 0.2s;
+  }
+  .shot-drop:hover { border-color: var(--bull); color: var(--dim); background: rgba(0,217,163,0.03); }
+  .shot-drop.has-image { padding: 8px; border-style: solid; }
+  .shot-preview {
+    max-width: 100%; max-height: 300px; border-radius: 4px;
+    display: block; margin: 0 auto;
+  }
+  .shot-thumb {
+    width: 40px; height: 28px; object-fit: cover; border-radius: 3px;
+    cursor: pointer; border: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .shot-thumb:hover { border-color: var(--bull); }
+  .shot-badge {
+    display: inline-block; margin-right: 4px; padding: 1px 6px;
+    background: var(--panel-hi); color: var(--dim); border: 1px solid var(--border);
+    border-radius: 10px; font-size: 10px; vertical-align: middle;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .shot-clear {
+    display: inline-block; margin-top: 6px; padding: 4px 10px;
+    background: transparent; border: 1px solid var(--border); border-radius: 4px;
+    color: var(--muted); font-size: 11px; cursor: pointer;
+  }
+  .shot-gallery { display: flex; flex-wrap: wrap; gap: 8px; }
+  .shot-item { position: relative; width: 120px; height: 80px; }
+  .shot-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px;
+    border: 1px solid var(--border); cursor: pointer; }
+  .shot-item img:hover { border-color: var(--bull); }
+  .shot-item .shot-del {
+    position: absolute; top: -6px; left: -6px;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--bear); color: white; border: 2px solid var(--panel);
+    font-size: 12px; line-height: 1; cursor: pointer; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .shot-add-more {
+    width: 120px; height: 80px; border: 2px dashed var(--border); border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 12px; cursor: pointer;
+  }
+  .shot-add-more:hover { border-color: var(--bull); color: var(--bull); }
+
+  /* CSV drop zone */
+  .csv-drop { transition: all 0.15s ease; border: 1px solid var(--border); }
+  .csv-drop.dragover { border-color: var(--bull); background: rgba(0,217,163,0.06);
+    box-shadow: 0 0 0 1px var(--bull); }
+
+  /* Heatmaps */
+  .hm-wrap { overflow-x: auto; padding: 4px 0; direction: ltr; }
+  .hm-grid { display: inline-grid; gap: 2px; font-size: 10px;
+    font-family: 'JetBrains Mono', monospace; }
+  .hm-cell { min-width: 28px; height: 28px; border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--panel-hi); color: var(--dim); cursor: default;
+    position: relative; transition: transform 0.1s; }
+  .hm-cell:hover { transform: scale(1.3); z-index: 2;
+    outline: 1px solid var(--text); outline-offset: 1px; }
+  .hm-cell.empty { background: rgba(31,37,54,0.4); color: transparent; }
+  .hm-cell.empty:hover { transform: none; outline: none; }
+  .hm-head { color: var(--muted); font-size: 10px; text-align: center;
+    padding: 2px 0; font-family: 'JetBrains Mono', monospace; }
+  .hm-row-lbl { color: var(--dim); font-size: 11px; text-align: center;
+    padding: 0 6px; display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; }
+  .hm-legend { display: flex; align-items: center; justify-content: center;
+    gap: 4px; margin-top: 10px; font-size: 11px; color: var(--muted); }
+  .hm-legend .sq { width: 14px; height: 14px; border-radius: 2px; }
+  /* Monthly calendar — Lucid style */
+  .cal-nav { display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; }
+  .cal-nav .title { font-family: 'JetBrains Mono', monospace; font-size: 14px;
+    color: var(--text); letter-spacing: 1px; text-transform: uppercase; }
+  .cal-nav button { background: var(--panel-hi); border: 1px solid var(--border);
+    color: var(--dim); width: 32px; height: 32px; border-radius: 6px;
+    font-size: 14px; cursor: pointer; transition: all 0.15s; }
+  .cal-nav button:hover { border-color: var(--bull); color: var(--text); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .cal-wd-head { font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--muted); text-align: center; letter-spacing: 2px;
+    padding: 6px 0 10px; text-transform: uppercase; }
+  .cal-day { aspect-ratio: 1.15 / 1; min-height: 80px; padding: 10px;
+    background: var(--panel-hi); border: 1px solid var(--border);
+    border-radius: 8px; display: flex; flex-direction: column;
+    align-items: center; justify-content: flex-start; gap: 2px;
+    transition: all 0.15s; position: relative; }
+  .cal-day.empty { background: transparent; border-color: transparent; }
+  .cal-day.hasData { cursor: pointer; }
+  .cal-day.hasData:hover { transform: translateY(-2px); }
+  .cal-day.win { background: rgba(0,217,163,0.08);
+    border-color: rgba(0,217,163,0.35);
+    box-shadow: 0 0 0 1px rgba(0,217,163,0.08) inset; }
+  .cal-day.loss { background: rgba(255,92,122,0.08);
+    border-color: rgba(255,92,122,0.35);
+    box-shadow: 0 0 0 1px rgba(255,92,122,0.08) inset; }
+  .cal-day .daynum { font-size: 15px; font-weight: 700; color: var(--text);
+    line-height: 1; margin-bottom: 4px; }
+  .cal-day .pnl { font-size: 15px; font-weight: 700; line-height: 1; }
+  .cal-day .pnl.win { color: var(--bull); }
+  .cal-day .pnl.loss { color: var(--bear); }
+  .cal-day .wr { font-size: 11px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; letter-spacing: 0.5px; }
+  .cal-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+    margin-top: 16px; }
+  .cal-summary .stat { padding: 10px; background: var(--panel-hi);
+    border: 1px solid var(--border); border-radius: 6px; text-align: center; }
+  .cal-summary .stat .lbl { font-size: 10px; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+  .cal-summary .stat .val { font-size: 16px; font-weight: 700; color: var(--text);
+    font-family: 'JetBrains Mono', monospace; }
+  .cal-summary .stat .val.pos { color: var(--bull); }
+  .cal-summary .stat .val.neg { color: var(--bear); }
+  @media (max-width: 700px) {
+    .cal-day { padding: 6px; min-height: 60px; }
+    .cal-day .daynum { font-size: 12px; }
+    .cal-day .pnl { font-size: 12px; }
+    .cal-day .wr { font-size: 9px; }
+    .cal-summary { grid-template-columns: repeat(2, 1fr); }
+  }
+  .hm-tip { position: absolute; bottom: calc(100% + 4px); left: 50%;
+    transform: translateX(-50%); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 8px; font-size: 11px; color: var(--text);
+    white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.15s;
+    z-index: 3; direction: rtl; }
+  .hm-cell:hover .hm-tip { opacity: 1; }
+  #shotModal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+    z-index: 300; display: none; align-items: center; justify-content: center;
+    padding: 20px; cursor: zoom-out;
+  }
+  #shotModal.open { display: flex; }
+  #shotModal img { max-width: 95%; max-height: 95%; object-fit: contain; border-radius: 6px; }
+
+  /* ═══════════════════ WELCOME / OATH SCREEN ═══════════════════ */
+  #welcome {
+    position: fixed; inset: 0; z-index: 500;
+    background: radial-gradient(ellipse at center, #0F1524 0%, #05070C 100%);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+    overflow-y: auto; direction: rtl;
+  }
+  #welcome.show { display: flex; }
+  #welcome.fading { animation: welcomeFade 0.8s forwards; }
+  @keyframes welcomeFade { to { opacity: 0; visibility: hidden; } }
+
+  .welcome-inner { max-width: 640px; width: 100%; text-align: center; }
+  .welcome-logo { display: flex; align-items: center; justify-content: center; gap: 18px;
+    margin-bottom: 32px; }
+  .welcome-logo svg { width: 56px; height: 56px; filter: drop-shadow(0 0 24px rgba(0,217,163,0.45)); }
+  .welcome-logo .name { text-align: right; }
+  .welcome-logo .name .k { font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    letter-spacing: 4px; color: var(--muted); }
+  .welcome-logo .name .n { font-size: 28px; font-weight: 800; letter-spacing: -0.01em;
+    line-height: 1.1; margin-top: 2px; }
+  .welcome-logo .name .n em { color: var(--bull); font-style: normal; }
+
+  .boot-log {
+    font-family: 'JetBrains Mono', 'Assistant', monospace; font-size: 13px; color: var(--dim);
+    background: rgba(10,14,23,0.7);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 20px 24px; min-height: 220px; margin-bottom: 24px;
+    line-height: 1.8; text-align: right; direction: rtl;
+  }
+  .boot-log .line { opacity: 0; animation: bootIn 0.4s forwards; }
+  .boot-log .line.ok  { color: var(--dim); }
+  .boot-log .line.ok::after   { content: ' ✓'; color: var(--bull); font-weight: 700; }
+  .boot-log .line.warn::after { content: ' ⚠'; color: var(--star); font-weight: 700; }
+  .boot-log .line.err::after  { content: ' ✗'; color: var(--bear); font-weight: 700; }
+  .boot-log .line.hdr { color: var(--bull); font-weight: 700; letter-spacing: 1px; margin-bottom: 6px; }
+  .boot-log .line.stat { color: var(--star); }
+  .boot-log .line.pending::after { content: ' …'; color: var(--dim); }
+  .boot-log .cursor { display: inline-block; width: 8px; height: 14px; background: var(--bull);
+    animation: blink 1s infinite; vertical-align: middle; margin-left: 4px; }
+  @keyframes bootIn { to { opacity: 1; } }
+  @keyframes blink  { 50% { opacity: 0; } }
+
+  .oath-section { opacity: 0; transform: translateY(20px); transition: all 0.6s; }
+  .oath-section.show { opacity: 1; transform: translateY(0); }
+  .oath-title {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; letter-spacing: 4px;
+    color: var(--bull); text-transform: uppercase; margin-bottom: 4px;
+  }
+  .oath-sub {
+    font-size: 14px; color: var(--dim); margin-bottom: 18px;
+  }
+  .oath-item {
+    display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+    background: rgba(0,217,163,0.03); border: 1.5px solid var(--border);
+    border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: all 0.2s;
+    text-align: right; direction: rtl;
+  }
+  .oath-item:hover { border-color: var(--muted); }
+  .oath-item.checked { border-color: var(--bull); background: rgba(0,217,163,0.09); }
+  .oath-item .box {
+    width: 24px; height: 24px; border: 2px solid var(--muted); border-radius: 5px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .oath-item.checked .box { background: var(--bull); border-color: var(--bull); color: var(--bg); }
+  .oath-item.checked .box::before { content: '✓'; font-weight: 900; font-size: 16px; }
+  .oath-item .txt { flex: 1; font-size: 15px; font-weight: 600; }
+  .oath-item .num {
+    font-family: 'JetBrains Mono', monospace; color: var(--muted); font-size: 12px;
+    letter-spacing: 2px;
+  }
+
+  #oathEnter {
+    width: 100%; margin-top: 16px; padding: 16px; font-size: 15px; font-weight: 800;
+    background: var(--muted); color: var(--bg); border: none; border-radius: 8px;
+    letter-spacing: 3px; cursor: not-allowed; opacity: 0.5; transition: all 0.3s;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  #oathEnter.ready {
+    background: var(--bull); cursor: pointer; opacity: 1;
+    box-shadow: 0 0 32px rgba(0,217,163,0.4);
+    animation: readyPulse 1.6s ease-in-out infinite;
+  }
+  @keyframes readyPulse {
+    0%,100% { box-shadow: 0 0 24px rgba(0,217,163,0.3); }
+    50%     { box-shadow: 0 0 48px rgba(0,217,163,0.6); }
+  }
+
+  .quote-line {
+    margin-top: 24px; font-family: 'Assistant', serif; font-style: italic;
+    font-size: 13px; color: var(--muted); text-align: center; direction: rtl;
+    max-width: 500px; margin-left: auto; margin-right: auto;
+  }
+  .quote-line strong { color: var(--dim); font-style: normal; }
+</style>
+
+<!-- ═════════════════════════ WELCOME · OATH SCREEN ═════════════════════════ -->
+<div id="welcome">
+  <div class="welcome-inner">
+    <div class="welcome-logo">
+      <svg viewBox="0 0 32 32">
+        <path d="M 16 3.5 L 28.5 16 L 16 28.5 L 3.5 16 Z" fill="none" stroke="#00D9A3" stroke-width="2.2"/>
+        <path d="M 10 16 L 14.5 20.5 L 22 12" stroke="#00D9A3" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div class="name">
+        <div class="k">טרמינל · דיסציפלינה</div>
+        <div class="n">נהוראי · <em>אלפא</em></div>
+      </div>
+    </div>
+
+    <div class="boot-log" id="bootLog"></div>
+
+    <div class="oath-section" id="oathSection">
+      <div class="oath-title">🛡️ שבועת הסוחר · היום</div>
+      <div class="oath-sub">קרא כל שורה בקול, וסמן. זה החוזה שלך עם עצמך להיום.</div>
+
+      <div class="oath-item" data-oath="0" onclick="oathToggle(0)">
+        <div class="box"></div>
+        <div class="txt">אני לא נוקם על הפסד קודם.</div>
+        <div class="num">01</div>
+      </div>
+      <div class="oath-item" data-oath="1" onclick="oathToggle(1)">
+        <div class="box"></div>
+        <div class="txt">אני לא נכנס בתוך הריינג' — Iron Rule.</div>
+        <div class="num">02</div>
+      </div>
+      <div class="oath-item" data-oath="2" onclick="oathToggle(2)">
+        <div class="box"></div>
+        <div class="txt">אני עוצר אחרי 2 עסקאות או $200 הפסד — מה שקודם.</div>
+        <div class="num">03</div>
+      </div>
+
+      <button id="oathEnter" onclick="enterTerminal()">◂ סמן את כל השבועות</button>
+
+      <div class="quote-line" id="quoteLine"></div>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <span class="logo">טרמינל · דיסציפלינה</span>
+      <h1><span>◤</span> נהוראי · <span>אלפא</span></h1>
+    </div>
+    <div class="status-badges" id="statusBadges"></div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="today" class="active">🎯 היום</button>
+    <button data-tab="entry">🚦 כניסה לעסקה</button>
+    <button data-tab="journal">📔 יומן</button>
+    <button data-tab="analytics">📊 אנליטיקה</button>
+    <button data-tab="playbook">📖 ספר סטאפים</button>
+    <button data-tab="glossary">📚 מילון</button>
+    <button data-tab="settings">⚙️ הגדרות</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ═════════════════════════ TODAY ═════════════════════════ -->
+  <section class="tab active" id="tab-today">
+    <div id="dayStatusHost"></div>
+
+    <div id="cooldownHost"></div>
+
+    <div id="autoSyncStatus"></div>
+
+    <div id="copyTraderHost"></div>
+
+    <h2 class="section-title">SUDS · צ'ק-אין רגשי (0-10)</h2>
+    <div class="card" id="sudsCard"></div>
+
+    <h2 class="section-title">מצב היום · חי</h2>
+    <div class="grid grid-4" id="todayStats"></div>
+  </section>
+
+  <!-- ═════════════════════════ ENTRY ═════════════════════════ -->
+  <section class="tab" id="tab-entry">
+    <div id="entryGate"></div>
+
+    <h2 class="section-title">1. בחר Setup מ-Playbook</h2>
+    <div id="playbookPicker"></div>
+
+    <h2 class="section-title">2. פרטי העסקה</h2>
+    <div class="card">
+      <div class="form-row">
+        <label>נכס</label>
+        <select id="ent_symbol">
+          <option value="MNQ">MNQ · Micro NASDAQ</option>
+          <option value="MES">MES · Micro S&P 500</option>
+          <option value="MGC">MGC · Micro Gold</option>
+          <option value="MCL">MCL · Micro Oil (WTI)</option>
+          <option value="NQ">NQ · NASDAQ</option>
+          <option value="ES">ES · S&P 500</option>
+          <option value="GC">GC · Gold</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>כיוון</label>
+        <select id="ent_direction">
+          <option value="LONG">LONG · קנייה</option>
+          <option value="SHORT">SHORT · מכירה</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>סטופ (נקודות)</label>
+        <input type="number" step="0.25" id="ent_stop_pts" placeholder="כמה נקודות תסכן · לדוגמה 10">
+      </div>
+      <div class="form-row">
+        <label>יעד (נקודות)</label>
+        <input type="number" step="0.25" id="ent_target_pts" placeholder="כמה נקודות תרוויח · לדוגמה 30">
+      </div>
+      <div class="form-row">
+        <label>כניסה <span style="color:var(--muted);font-size:11px;">(רשות)</span></label>
+        <input type="number" step="0.25" id="ent_entry" placeholder="מחיר כניסה — לרישום ביומן">
+      </div>
+    </div>
+
+    <h2 class="section-title">3. מחשבון פוזיציה</h2>
+    <div class="card" id="posCalc"></div>
+
+    <h2 class="section-title">4. Checklist · חובה לסמן הכל</h2>
+    <div class="checklist" id="entryChecklist"></div>
+
+    <h2 class="section-title">5. שער כניסה</h2>
+    <div id="entrySubmit"></div>
+  </section>
+
+  <!-- ═════════════════════════ JOURNAL ═════════════════════════ -->
+  <section class="tab" id="tab-journal">
+    <div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;" onclick="toggleManualLog()">
+        <h2 class="section-title" style="margin:0;">➕ הוסף עסקה ידנית ליומן · מחוץ לשעות</h2>
+        <span id="manualLogToggle" style="color:var(--dim);font-size:16px;">▼</span>
+      </div>
+      <div id="manualLogForm" style="display:none;margin-top:12px;">
+        <div class="helper" style="margin-bottom:12px;color:var(--dim);font-size:12px;">
+          ✍️ לרישום רטרואקטיבי או עסקה שנפתחה מחוץ לחלון. עוקף את הצ'קליסט וסטטוס היום.
+        </div>
+        <div class="grid grid-2">
+          <div class="form-row"><label>תאריך ושעה</label><input type="datetime-local" id="ml_datetime"></div>
+          <div class="form-row"><label>סימבול</label>
+            <select id="ml_symbol">
+              <option value="MNQ">MNQ · Micro Nasdaq</option>
+              <option value="MES">MES · Micro S&P</option>
+              <option value="MGC">MGC · Micro Gold</option>
+              <option value="MCL">MCL · Micro Oil (WTI)</option>
+              <option value="NQ">NQ · Nasdaq</option>
+              <option value="ES">ES · S&P</option>
+              <option value="GC">GC · Gold</option>
+            </select>
+          </div>
+          <div class="form-row"><label>כיוון</label>
+            <select id="ml_direction">
+              <option value="LONG">LONG · קונה</option>
+              <option value="SHORT">SHORT · שורט</option>
+            </select>
+          </div>
+          <div class="form-row"><label>Setup</label><select id="ml_playbook"></select></div>
+          <div class="form-row"><label>מחיר כניסה</label><input type="number" step="0.25" id="ml_entry" placeholder="לדוגמה 21400"></div>
+          <div class="form-row"><label>חוזים</label><input type="number" step="1" min="1" id="ml_contracts" placeholder="לדוגמה 2"></div>
+          <div class="form-row"><label>נק' סטופ</label><input type="number" step="0.25" id="ml_stop_pts" placeholder="לדוגמה 10"></div>
+          <div class="form-row"><label>נק' יעד</label><input type="number" step="0.25" id="ml_target_pts" placeholder="לדוגמה 20"></div>
+          <div class="form-row"><label>תוצאה</label>
+            <select id="ml_outcome" onchange="toggleManualPnl()">
+              <option value="OPEN">OPEN · עדיין פתוחה</option>
+              <option value="WIN">WIN · רווח</option>
+              <option value="LOSS">LOSS · הפסד</option>
+            </select>
+          </div>
+          <div class="form-row" id="ml_pnl_row" style="display:none;">
+            <label>P&L בפועל ($)</label><input type="number" step="0.01" id="ml_pnl" placeholder="לדוגמה 120 או -80">
+          </div>
+        </div>
+        <button class="btn" style="width:100%;margin-top:12px;" onclick="saveManualLog()">💾 שמור ליומן</button>
+      </div>
+    </div>
+
+    <div class="card csv-drop" id="csvDropZone" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;">
+          <h2 class="section-title" style="margin:0 0 6px;">📥 ייבא CSV מ-Tradovate</h2>
+          <div class="helper" style="font-size:11px;color:var(--muted);">
+            Tradovate → Reports → Performance → Export. גרור קובץ לכאן או לחץ "בחר קובץ". עסקאות קיימות מזוהות ולא נכפלות.
+          </div>
+        </div>
+        <button class="btn" onclick="triggerCsvUpload()">בחר קובץ</button>
+        <input type="file" id="csvFile" accept=".csv,text/csv" style="display:none;" onchange="handleCsvUpload(event)">
+      </div>
+      <div id="csvImportStatus" style="margin-top:10px;display:none;font-size:12px;"></div>
+    </div>
+
+    <h2 class="section-title">🔎 סינון</h2>
+    <div class="card">
+      <div class="form-row">
+        <label>טווח</label>
+        <select id="journalFilterRange">
+          <option value="today">היום</option>
+          <option value="week">שבוע</option>
+          <option value="month">חודש</option>
+          <option value="all">הכל</option>
+        </select>
+      </div>
+    </div>
+    <div id="journalTable"></div>
+  </section>
+
+  <!-- ═════════════════════════ ANALYTICS ═════════════════════════ -->
+  <section class="tab" id="tab-analytics">
+    <h2 class="section-title">📈 סיכום השבוע</h2>
+    <div class="grid grid-4" id="weeklyStats"></div>
+
+    <h2 class="section-title">🎯 Discipline Score</h2>
+    <div class="card" id="disciplineCard"></div>
+
+    <h2 class="section-title">🧠 תובנות אוטומטיות</h2>
+    <div id="insights"></div>
+
+    <h2 class="section-title">⏰ Win Rate לפי שעה</h2>
+    <div class="card" id="byHour"></div>
+
+    <h2 class="section-title">🔥 מפת חום · יום × שעה</h2>
+    <div class="card" id="heatmapDayHour"></div>
+
+    <h2 class="section-title">📅 Trading Calendar · P&L חודשי</h2>
+    <div class="card" id="heatmapCalendar"></div>
+
+    <h2 class="section-title">🎯 Setup × סימבול</h2>
+    <div class="card" id="heatmapSetupSymbol"></div>
+
+    <h2 class="section-title">🎓 Van Tharp SQN</h2>
+    <div class="card" id="sqnCard"></div>
+  </section>
+
+  <!-- ═════════════════════════ PLAYBOOK ═════════════════════════ -->
+  <section class="tab" id="tab-playbook">
+    <h2 class="section-title">📖 Setups מוגדרים</h2>
+    <div id="playbookList"></div>
+    <button class="btn ghost small" onclick="pbAdd()" style="margin-top:16px;">+ הוסף Setup</button>
+  </section>
+
+  <!-- ═════════════════════════ GLOSSARY ═════════════════════════ -->
+  <section class="tab" id="tab-glossary">
+    <div class="card hi" style="margin-bottom:20px;">
+      <div style="direction:rtl;text-align:right;">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:3px;color:var(--muted);margin-bottom:6px;">SMC GLOSSARY · HEBREW</div>
+        <h3 style="margin:0 0 6px;font-size:20px;">📚 המילון המלא — כל המושגים שתראה במיילים ובדשבורדים</h3>
+        <div style="color:var(--dim);font-size:13px;line-height:1.6;">
+          שמור למועדפים. כל מונח שיופיע בהתראות, בבריפינג הבוקר או בדשבורד — יש לו כאן הסבר בעברית עם דוגמה.
+        </div>
+      </div>
+    </div>
+
+    <!-- Section: Critical -->
+    <h2 class="section-title">🎯 מונחים קריטיים</h2>
+    <div class="card">
+      <div style="direction:rtl;text-align:right;">
+        <h4 style="color:var(--bull);margin:0 0 6px;font-size:16px;">POI · Point Of Interest · אזור עניין</h4>
+        <p style="color:var(--dim);font-size:13px;line-height:1.7;margin:0 0 14px;">
+          <strong style="color:var(--text);">המקום שאתה מחפש להיכנס בו.</strong>
+          הצילוב של סטייה + FVG/BPR = POI פעיל.
+          <br><em style="color:var(--muted);">דוגמה: אזור תחתון-1 (20,775-20,782) שיש בו FVG שורי → POI = כאן LONG.</em>
+        </p>
+        <h4 style="color:var(--bull);margin:14px 0 6px;font-size:16px;">קונפירמציה · Confirmation</h4>
+        <p style="color:var(--dim);font-size:13px;line-height:1.7;margin:0 0 14px;">
+          <strong style="color:var(--text);">אישור שהמהלך אמיתי לפני שאתה נכנס.</strong>
+          המחיר לא רק "נגע" — הראה תגובה. סוגי קונפירמציה:
+        </p>
+        <ul style="color:var(--dim);font-size:13px;line-height:1.8;padding-right:20px;margin:0;">
+          <li>🔴 <strong style="color:var(--bear);">דחייה (Rejection)</strong> — בזון SHORT: נר יורד סוגר את רוב הפער = השוק לא מוכן לעלות</li>
+          <li>🟢 <strong style="color:var(--bull);">בליעה (Absorption)</strong> — בזון LONG: נר עולה בולע את הירידה = השוק בולע מוכרים</li>
+          <li>⏰ <strong style="color:var(--star);">סגירה על 50%</strong> — הנר הכריע חזרה למרכז ה-FVG בלי לפרוץ</li>
+        </ul>
+        <p style="color:var(--muted);font-size:12px;line-height:1.6;margin:10px 0 0;">
+          <strong>כלל אצבע:</strong> אין קונפירמציה = אין כניסה. הבוט ממתין ל-3 נרות רטסט לפני שהוא נכנס.
+        </p>
+      </div>
+    </div>
+
+    <!-- Section: Structural Building Blocks -->
+    <h2 class="section-title">🗺️ מבני מחיר · POI Building Blocks</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>מונח</th><th>פירוש</th><th>מתי מופיע</th></tr></thead>
+      <tbody>
+        <tr><td><strong>FVG</strong><br><span style="color:var(--muted);font-size:11px;">Fair Value Gap</span></td>
+          <td>פער תמחור הוגן — 3 נרות שיוצרים פער מחיר לא-מכוסה</td>
+          <td>הבסיס לכל POI</td></tr>
+        <tr><td><span class="pos">🟢 FVG שורי</span></td>
+          <td>פער בכיוון עולה — סימן קניה עתידית</td>
+          <td>בזון LONG (תחתון)</td></tr>
+        <tr><td><span class="neg">🔴 FVG דובי</span></td>
+          <td>פער בכיוון יורד — סימן מכירה עתידית</td>
+          <td>בזון SHORT (עליון)</td></tr>
+        <tr><td><span style="color:var(--bpr);">🟣 BPR</span><br><span style="color:var(--muted);font-size:11px;">Balanced Price Range</span></td>
+          <td>חפיפה של FVG שורי + FVG דובי — <strong>חזק במיוחד</strong></td>
+          <td>בכל צד</td></tr>
+        <tr><td><strong>IFVG</strong><br><span style="color:var(--muted);font-size:11px;">Inverse FVG</span></td>
+          <td>FVG הפוך שנשבר — משמש כ<strong>חיזוק כניסה</strong></td>
+          <td>ב-SMT / כאישור נוסף</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: Range + Deviations -->
+    <h2 class="section-title">📐 ריינג' וסטיות · Range + Deviations</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>מונח</th><th>פירוש</th></tr></thead>
+      <tbody>
+        <tr><td><strong>ריינג' אסיה</strong></td><td>הגבוה והנמוך של סשן אסיה (02:00-07:00) — הבסיס לכל היום</td></tr>
+        <tr><td><strong>Range High</strong></td><td>הגבוה של הריינג' — סוויפ שלו = חיפוש reversal</td></tr>
+        <tr><td><strong>Range Low</strong></td><td>הנמוך של הריינג' — אותו דבר לצד השני</td></tr>
+        <tr><td><strong>MID (50%)</strong></td><td>האמצע — <strong style="color:var(--star);">פרימיום מעל, דיסקאונט מתחת</strong></td></tr>
+        <tr><td><span style="color:var(--bear);">פרימיום</span></td><td>מעל MID — עדיף SHORT מרמות עליון</td></tr>
+        <tr><td><span style="color:var(--bull);">דיסקאונט</span></td><td>מתחת MID — עדיף LONG מרמות תחתון</td></tr>
+        <tr><td><strong>סטייה · דוויאציה</strong></td><td>הרחבות פיבו של הריינג' (עליון-1/2/3, תחתון-1/2/3)</td></tr>
+        <tr><td><strong>אזור פעיל (NEXT)</strong></td><td>האזור הראשון שהמחיר עוד לא נגע בו — לפי כלל הרצף</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: Liquidity -->
+    <h2 class="section-title">💧 נזילות · Liquidity</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>מונח</th><th>פירוש</th></tr></thead>
+      <tbody>
+        <tr><td><strong>PDH</strong></td><td>Previous Day High · שיא אתמול — מגנט נזילות</td></tr>
+        <tr><td><strong>PDL</strong></td><td>Previous Day Low · שפל אתמול</td></tr>
+        <tr><td><strong>PWH</strong></td><td>Previous Week High · שיא השבוע הקודם</td></tr>
+        <tr><td><strong>PWL</strong></td><td>Previous Week Low · שפל השבוע הקודם</td></tr>
+        <tr><td><strong style="color:var(--star);">PMH</strong></td><td>Previous Month High · שיא החודש הקודם (הכי חזק)</td></tr>
+        <tr><td><strong style="color:var(--star);">PML</strong></td><td>Previous Month Low · שפל החודש הקודם</td></tr>
+        <tr><td><strong>BSL</strong></td><td>Buy-Side Liquidity — סטופים של שורטים <strong>מעל</strong> שיאים</td></tr>
+        <tr><td><strong>SSL</strong></td><td>Sell-Side Liquidity — סטופים של לונגים <strong>מתחת</strong> שפלים</td></tr>
+        <tr><td><strong>EQH</strong></td><td>Equal Highs — 2+ שיאים באותו מחיר = <strong>צביר סטופים</strong> מעל</td></tr>
+        <tr><td><strong>EQL</strong></td><td>Equal Lows — 2+ שפלים באותו מחיר</td></tr>
+        <tr><td><strong>💧 מגנט נזילות</strong></td><td>מקום שהמוסדות "צדים" בו סטופים לפני reversal</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: Trading Actions -->
+    <h2 class="section-title">🎯 פעולות מסחר · Trading Actions</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>מונח</th><th>פירוש</th></tr></thead>
+      <tbody>
+        <tr><td><strong>סוויפ · Sweep</strong></td><td>המחיר עבר High/Low ו<strong>חזר מיד</strong> — סחיפת נזילות + reversal</td></tr>
+        <tr><td><strong>שבירה · Break</strong></td><td>המחיר עבר רמה <strong>והמשיך</strong> — לא reversal אלא המשך מגמה</td></tr>
+        <tr><td><strong>Retest</strong></td><td>חזרה למקום שנשבר — לאישור שהוא הפך לתמיכה/התנגדות</td></tr>
+        <tr><td><strong>Reversal · היפוך</strong></td><td>שינוי כיוון מגמה — הכניסה שלנו</td></tr>
+        <tr><td><strong>Displacement · תזוזה</strong></td><td>תנועה חזקה ומהירה — סימן ל-momentum מוסדי</td></tr>
+        <tr><td><span style="color:var(--bull);">🟢 בליעה</span></td><td>נר עולה שבולע נר יורד לפניו — סימן LONG</td></tr>
+        <tr><td><span style="color:var(--bear);">🔴 דחייה</span></td><td>נר יורד שדוחה עלייה — סימן SHORT</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: Trade Management -->
+    <h2 class="section-title">💰 ניהול עסקה · Trade Management</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>מונח</th><th>פירוש</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Setup</strong></td><td>הצירוף של POI + כיוון + טריגר — <strong>הכניסה</strong></td></tr>
+        <tr><td><strong>Entry</strong></td><td>מחיר הכניסה</td></tr>
+        <tr><td><strong>Stop · SL</strong></td><td>Stop-Loss — הפסד מקסימלי (אם המחיר יגיע = יוצא)</td></tr>
+        <tr><td><strong>Target · TP</strong></td><td>Take-Profit — יעד הרווח</td></tr>
+        <tr><td><strong>R:R</strong></td><td>Risk/Reward — יחס סיכון:סיכוי (1:2 = מסכן 1 מרוויח 2)</td></tr>
+        <tr><td><strong>טיימפריים · TF</strong></td><td>פרק זמן של הנר: 1m, 5m, 15m, 1h, 4h</td></tr>
+        <tr><td><strong>חוזים</strong></td><td>מספר החוזים שאתה קונה (לפי סיכון $100 ÷ נקודות)</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: Sessions -->
+    <h2 class="section-title">⏰ סשנים וזמנים · Sessions</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>סשן</th><th>זמן ישראל</th><th>מה קורה</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Asia · אסיה</strong></td><td class="mono">02:00–07:00</td><td>נבנה הריינג' של היום</td></tr>
+        <tr><td><strong>London · לונדון</strong></td><td class="mono">09:00–12:00</td><td>ניסיון סוויפ ראשון</td></tr>
+        <tr><td><strong>New York</strong></td><td class="mono">14:00–16:00</td><td>Killzone חזק</td></tr>
+        <tr><td><strong>Market Open</strong></td><td class="mono">16:30–23:00</td><td>פתיחת NY cash — הכי תנודתי</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: SMT -->
+    <h2 class="section-title">🚀 מונחים מתקדמים · SMT + Advanced</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>מונח</th><th>פירוש</th></tr></thead>
+      <tbody>
+        <tr><td><strong>SMT</strong><br><span style="color:var(--muted);font-size:11px;">Smart Money Technique</span></td>
+          <td>חוסר סנכרון בין נכסים מתואמים (NQ↔ES, Gold↔Silver) — סימן מוקדם להיפוך</td></tr>
+        <tr><td><strong>Divergence · דיברגנס</strong></td><td>הסנכרון בין הנכסים נשבר — סימן להיפוך</td></tr>
+        <tr><td><strong>Correlation · קורלציה</strong></td><td>תנועה מתואמת בין נכסים (למשל NQ ו-ES עולים ביחד)</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: Iron Rules -->
+    <h2 class="section-title">🛡️ החוקים שלך · Iron Rules</h2>
+    <div class="card"><table class="data" style="direction:rtl;">
+      <thead><tr><th>מונח</th><th>הכלל</th></tr></thead>
+      <tbody>
+        <tr><td><strong style="color:var(--bear);">Iron Rule</strong></td><td><strong>אסור</strong> להיכנס בתוך הריינג'</td></tr>
+        <tr><td><strong>Sequential Rule</strong></td><td>כלל רצף — רק אזור פעיל אחד בכל צד (עד שלא נגעו בו)</td></tr>
+        <tr><td><strong>Trading Windows</strong></td><td>חלונות מסחר: <span class="mono">07:00-16:00</span> ו-<span class="mono">17:00-21:00</span> בלבד</td></tr>
+        <tr><td><strong>Cooldown</strong></td><td>נעילה של 15 דק' אחרי 2 הפסדים ברצף</td></tr>
+        <tr><td><strong>SUDS</strong></td><td>Subjective Units of Distress · מדד רגשי 0-10</td></tr>
+        <tr><td><strong>Playbook</strong></td><td>ספר הסטאפים שלך — אין ברשימה = אין עסקה</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- Section: Full email example -->
+    <h2 class="section-title">🧪 דוגמה — פירוק מייל אמיתי</h2>
+    <div class="card">
+      <div style="background:var(--panel-hi);padding:14px 16px;border-radius:6px;font-family:'Assistant',sans-serif;direction:rtl;text-align:right;color:var(--text);font-size:14px;line-height:1.7;border-right:4px solid var(--bull);">
+        🟢 <strong>נאסד"ק · POI נגיעה (לונג)</strong><br>
+        🟢 FVG שורי · טיימפריים 15m · טווח [20,775.00 – 20,782.00] · אזור תחתון-1<br>
+        <span style="color:var(--star);">🎯 POI + Previous (PDL) → סיכון $120</span><br>
+        💰 מחיר: 20,775.50<br>
+        💡 חכה לקונפירמציה של בליעה — סגירת נר על 50% של ה-FVG
+      </div>
+      <div style="margin-top:14px;direction:rtl;text-align:right;color:var(--dim);font-size:13px;line-height:1.9;">
+        <strong style="color:var(--text);">איך קוראים את זה?</strong><br>
+        <strong>1.</strong> <span style="color:var(--bull);">נאסד"ק</span> — הנכס שהופיע<br>
+        <strong>2.</strong> <span style="color:var(--bull);">POI נגיעה (לונג)</span> — המחיר הגיע ל-POI, אתה מחפש LONG<br>
+        <strong>3.</strong> <span style="color:var(--bull);">FVG שורי · 15m</span> — הפער שורי, על טיימפריים 15 דקות<br>
+        <strong>4.</strong> <strong>טווח [20,775-20,782]</strong> — הפער יושב בין המחירים האלה<br>
+        <strong>5.</strong> <strong>אזור תחתון-1</strong> — הפער חופף לאזור סטייה תחתון-1<br>
+        <strong>6.</strong> <span style="color:var(--star);">🎯 POI + Previous (PDL)</span> — האזור <strong>מחוזק</strong> ע"י שפל אתמול = <strong>סיכון $120</strong> במקום $100<br>
+        <strong>7.</strong> <strong>מחיר: 20,775.50</strong> — כרגע המחיר בכניסה של הפער<br>
+        <strong>8.</strong> <strong style="color:var(--bull);">💡 חכה לקונפירמציה של בליעה</strong> = חכה שנר עולה יסגור על אמצע הפער לפני שאתה נכנס
+      </div>
+    </div>
+
+    <div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;font-family:'JetBrains Mono',monospace;letter-spacing:1px;margin-top:20px;">
+      MASTER THE LANGUAGE — MASTER THE GAME
+    </div>
+  </section>
+
+  <!-- ═════════════════════════ SETTINGS ═════════════════════════ -->
+  <section class="tab" id="tab-settings">
+    <h2 class="section-title">⚙️ חוקי הברזל שלך</h2>
+    <div class="card">
+      <div class="form-row"><label>סיכון יומי מקסימלי ($)</label><input type="number" id="s_dailyCap" value="200"></div>
+      <div class="form-row"><label>מקסימום עסקאות/יום</label><input type="number" id="s_maxTrades" value="2"></div>
+      <div class="form-row"><label>Cooldown אחרי N הפסדים</label><input type="number" id="s_coolAfter" value="2"></div>
+      <div class="form-row"><label>Cooldown (דקות)</label><input type="number" id="s_coolMin" value="15"></div>
+      <div class="form-row"><label>אחוז Giveback לחיסום</label><input type="number" id="s_giveback" value="30"></div>
+      <div class="form-row"><label>SUDS מקסימלי לפעולה</label><input type="number" id="s_sudsMax" value="6"></div>
+      <button class="btn" onclick="settingsSave()">💾 שמור</button>
+    </div>
+
+    <h2 class="section-title">🛡️ טקס הכניסה</h2>
+    <div class="card">
+      <button class="btn ghost small" onclick="showOathAgain()">🔄 הצג את טקס הכניסה מחדש</button>
+      <div class="helper" style="margin-top:8px;">
+        אם עשית את הטקס וסמנת שבועה — תופיעה בבוקר הבא אוטומטית.<br>
+        לחיצה כאן תציג אותו מיד (למקרה שרוצה לחזור על השבועה או להראות למישהו).
+      </div>
+    </div>
+
+    <h2 class="section-title">📤 גיבוי / שחזור</h2>
+    <div class="card">
+      <button class="btn ghost small" onclick="exportAll()">📥 גיבוי (JSON)</button>
+      <button class="btn ghost small" onclick="document.getElementById('imp').click()">📤 שחזור מ-JSON</button>
+      <input type="file" id="imp" style="display:none;" onchange="importAll(event)">
+      <button class="btn bad small" onclick="if(confirm('בטוח? זה מוחק הכל.')) resetAll()" style="margin-right:12px;">🗑️ מחיקה מוחלטת</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- Screenshot Full-view Modal -->
+<div id="shotModal" onclick="this.classList.remove('open')">
+  <img id="shotModalImg" src="">
+</div>
+
+<!-- Post-Trade Review Modal -->
+<div class="modal-bg" id="reviewModal">
+  <div class="modal">
+    <button class="close" onclick="closeReview()">×</button>
+    <h3>📝 סקירה אחרי עסקה</h3>
+    <div id="reviewContent"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════ STATE ═══════════════════════════════
+
+const LS = {
+  get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
+  set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
+  del(k) { localStorage.removeItem(k); },
+};
+
+const state = {
+  settings: LS.get('dt_settings', {
+    dailyCap: 200, maxTrades: 2, coolAfter: 2, coolMin: 15, giveback: 30, sudsMax: 6,
+    signalsUrl: 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/signals.json',
+  }),
+  trades:    LS.get('dt_trades', []),
+  playbook:  LS.get('dt_playbook', defaultPlaybook()),
+  botCache:  LS.get('dt_bot_cache', { fetchedAt: 0, data: [] }),
+  cooldownUntil: LS.get('dt_cooldown', 0),
+  entryPlaybookId: null,
+  entryChecks: {},
+};
+
+function save() {
+  LS.set('dt_settings', state.settings);
+  LS.set('dt_trades',   state.trades);
+  LS.set('dt_playbook', state.playbook);
+  LS.set('dt_cooldown', state.cooldownUntil);
+  LS.set('dt_bot_cache', state.botCache);
+}
+
+// One-time migration for users who signed in with the OLD defaults ($300/3).
+// Only migrates if the values are the exact old defaults — leaves any user
+// customization alone.
+(function migrateSettings() {
+  if (state.settings.dailyCap === 300 && state.settings.maxTrades === 3
+      && !LS.get('dt_settings_migrated_v2', false)) {
+    state.settings.dailyCap = 200;
+    state.settings.maxTrades = 2;
+    LS.set('dt_settings_migrated_v2', true);
+    save();
+  }
+})();
+
+function defaultPlaybook() {
+  return [
+    { id: 'poi_fvg', name: 'POI + FVG (בסיס)', riskTier: 100,
+      criteria: 'אזור סטייה עם FVG חוקי (5-50 נק\', לא נאכל). כניסה על retest + failure.' },
+    { id: 'poi_prev', name: 'POI + FVG + Previous', riskTier: 120,
+      criteria: 'הבסיס + חיזוק של PDH/PDL/PWH/PWL. סבירות גבוהה יותר לתגובה.' },
+    { id: 'poi_ifvg', name: 'POI + FVG + IFVG', riskTier: 120,
+      criteria: 'הבסיס + IFVG על 1m/2m/3m/5m בכיוון ההפוך לתנועה.' },
+    { id: 'poi_smt', name: 'POI + FVG + SMT ⭐', riskTier: 150,
+      criteria: 'הבסיס + SMT NQ↔ES / Gold↔Silver על 5m+. Setup החזק ביותר.' },
+    { id: 'smt_solo', name: 'SMT Standalone (Path B)', riskTier: 50,
+      criteria: 'SMT בלי POI. Max 2/יום. IFVG חובה. סיכון מופחת.' },
+    { id: 'bpr_disp', name: 'BPR + Displacement', riskTier: 100,
+      criteria: 'BPR (חפיפת bull+bear FVG) עם displacement candle לכיוון.' },
+  ];
+}
+
+// ═══════════════════════════════ UTILS ═══════════════════════════════
+
+const $ = id => document.getElementById(id);
+const fmt = n => (n == null || isNaN(n)) ? '—' : Number(n).toLocaleString('en', {maximumFractionDigits: 2});
+const fmt$ = n => (n < 0 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en', {maximumFractionDigits: 0});
+const todayKey = () => new Date().toISOString().slice(0,10);
+const nowMs = () => Date.now();
+
+function isInTradingWindow(d = new Date()) {
+  const wd = d.getDay(); // 0=Sun
+  if (wd === 5 || wd === 6) return false;   // Fri/Sat (US market context)
+  const m = d.getHours() * 60 + d.getMinutes();
+  // 07:00-16:00 and 17:00-21:00 IL
+  return (m >= 420 && m <= 960) || (m >= 1020 && m <= 1260);
+}
+
+function nextWindowLabel(d = new Date()) {
+  const m = d.getHours()*60 + d.getMinutes();
+  if (m < 420)  return `פתיחה: 07:00 (בעוד ${Math.floor((420-m)/60)}:${String((420-m)%60).padStart(2,'0')})`;
+  if (m > 960 && m < 1020) return `הפסקה עד 17:00 (בעוד ${Math.floor((1020-m)/60)}:${String((1020-m)%60).padStart(2,'0')})`;
+  if (m > 1260) return 'סגור להיום';
+  return 'פעיל עכשיו';
+}
+
+function todayTrades() {
+  return state.trades.filter(t => t.date === todayKey());
+}
+function todayLossStreak() {
+  const t = todayTrades().filter(x => x.outcome && x.outcome !== 'OPEN');
+  let streak = 0;
+  for (let i = t.length - 1; i >= 0; i--) {
+    if (t[i].outcome === 'LOSS') streak++;
+    else break;
+  }
+  return streak;
+}
+function todayNetPnl() {
+  return todayTrades().reduce((s, t) => s + (t.pnl_usd || 0), 0);
+}
+function todayPeakPnl() {
+  const trades = todayTrades().sort((a,b) => a.ts - b.ts);
+  let cum = 0, peak = 0;
+  for (const t of trades) { cum += (t.pnl_usd || 0); if (cum > peak) peak = cum; }
+  return peak;
+}
+
+function dayStatus() {
+  const suds = LS.get('dt_suds_' + todayKey(), null);
+  if (state.cooldownUntil > nowMs()) return { kind: 'locked', label: 'COOLDOWN פעיל', sub: 'המערכת נעולה — קח נשימה' };
+  const net = todayNetPnl();
+  if (net <= -state.settings.dailyCap) return { kind: 'locked', label: `הגעת ל-$${state.settings.dailyCap} הפסד יומי`, sub: 'סיימת להיום. נתראה מחר.' };
+  if (todayTrades().length >= state.settings.maxTrades) return { kind: 'locked', label: `${state.settings.maxTrades} עסקאות נסגרו`, sub: 'סיימת את המכסה היומית.' };
+  const peak = todayPeakPnl();
+  if (peak > 100 && (peak - net) > peak * (state.settings.giveback/100)) {
+    return { kind: 'locked', label: `Giveback ${state.settings.giveback}% הופעל`, sub: `שיא היום $${peak.toFixed(0)}, עכשיו $${net.toFixed(0)}` };
+  }
+  if (suds !== null && suds >= state.settings.sudsMax) return { kind: 'locked', label: `SUDS גבוה (${suds})`, sub: 'המצב הרגשי לא מתאים למסחר היום.' };
+  if (suds === null) return { kind: 'waiting', label: 'מלא SUDS לפני מסחר', sub: 'צ\'ק-אין רגשי חובה בבוקר.' };
+  if (!isInTradingWindow()) return { kind: 'waiting', label: 'מחוץ לחלון מסחר', sub: nextWindowLabel() };
+  return { kind: 'trading', label: 'אתה מורשה לפעול 🎯', sub: `SUDS ${suds} · נותרו ${state.settings.maxTrades - todayTrades().length} עסקאות · P&L היום ${fmt$(net)}` };
+}
+
+// ═══════════════════════════════ RENDER ═══════════════════════════════
+
+function renderHeader() {
+  const st = dayStatus();
+  const inWin = isInTradingWindow();
+  $('statusBadges').innerHTML = `
+    <span class="badge ${inWin?'ok':'warn'}"><span class="dot"></span>${inWin?'חלון פתוח':'חלון סגור'}</span>
+    <span class="badge ${st.kind==='trading'?'ok':st.kind==='waiting'?'warn':'bad'}">${st.kind==='trading'?'✓ מותר':st.kind==='waiting'?'⏳ המתן':'🛑 נעול'}</span>
+  `;
+}
+
+function renderToday() {
+  const st = dayStatus();
+  $('dayStatusHost').innerHTML = `
+    <div class="day-status ${st.kind}">
+      <div class="top">${st.kind === 'trading' ? '✅ TRADING PERMITTED' : st.kind === 'waiting' ? '⏳ WAITING' : '🛑 LOCKED'}</div>
+      <div class="main">${st.label}</div>
+      <div class="sub">${st.sub}</div>
+    </div>`;
+
+  if (state.cooldownUntil > nowMs()) {
+    const rem = Math.max(0, state.cooldownUntil - nowMs());
+    const mm = Math.floor(rem / 60000);
+    const ss = Math.floor((rem % 60000) / 1000);
+    $('cooldownHost').innerHTML = `
+      <div class="cooldown-alert">
+        <div class="icon">🧘</div>
+        <div class="title">COOLDOWN אחרי ${state.settings.coolAfter} הפסדים ברצף</div>
+        <div class="timer">${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}</div>
+        <div style="font-size:13px;color:var(--dim);margin-top:8px;">
+          זה לא עונש — זו הגנה. השוק לא בורח. תנשום, תשתה מים.<br>
+          <em>"הכניסה הבאה אחרי הפסד היא הכי מסוכנת."</em> — מרק דגלס
+        </div>
+      </div>`;
+  } else $('cooldownHost').innerHTML = '';
+
+  renderSudsCard();
+  renderTodayStats();
+  renderAutoSyncStatus();
+  renderCopyTrader();
+}
+
+// ── AUTO-SYNC FROM TRADOVATE ──────────────────────────────────────────
+// Polls tradovate_trades.json (written by the Tampermonkey userscript running
+// on TradingView/Tradovate) and imports NEW trades into state.trades so they
+// show up in the Journal automatically. Dedupes on trade.id. The userscript's
+// payload file is still named `takeprofit_trades.json` for legacy reasons
+// (same file, now also carries Lucid-account fills).
+const AUTO_SYNC_URL = 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/takeprofit_trades.json';
+var _lastSyncInfo = null;
+
+// Convert a userscript trade into the discipline-terminal trade shape.
+function _syncedTradeToJournal(st) {
+  const entryMs  = st.entry_ts ? new Date(st.entry_ts).getTime() : Date.now();
+  // Contract root — userscript logs contractId; fall back to MNQ (user's main symbol).
+  const symbol   = (typeof st.symbol === 'string' && st.symbol) ? st.symbol : 'MNQ';
+  const ptValue  = { MNQ:2, MES:5, MGC:10, MCL:100, NQ:20, ES:50, GC:100 }[symbol] || 2;
+  const contracts = st.contracts || 0;
+  const pnlUsd = (st.pts_diff != null && contracts)
+    ? st.pts_diff * ptValue * contracts
+    : (st.pnl_usd || 0);
+  return {
+    id:            'auto_' + st.id,                      // 'auto_tp_<fillId>' — stable, dedup key
+    source:        'auto',
+    auto_synced:   true,
+    account:       st.account || null,
+    ts:            entryMs,
+    date:          st.date || new Date(entryMs).toISOString().slice(0,10),
+    playbook_id:   null,
+    playbook_name: 'סונכרן אוטומטית',
+    symbol,
+    direction:     st.direction || null,
+    entry_price:   st.entry_price,
+    exit_price:    st.exit_price,
+    stop_price:    null, target_price: null,
+    stop_pts:      null, target_pts:   null,
+    contracts,
+    rr:            0,
+    risk_usd:      0,
+    outcome:       st.outcome === 'BE' ? 'WIN' : (st.outcome || 'OPEN'),
+    pnl_usd:       pnlUsd,
+    entry_suds:    null, exit_suds: null,
+    execution_grade: null, mistake_tags: [], review_notes: '',
+    followed_plan: null,
+  };
+}
+
+let _lastCopyTrader = null;
+async function syncAutoTrades() {
+  let d = null;
+  try {
+    const r = await fetch(AUTO_SYNC_URL + '?ts=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) d = await r.json();
+  } catch(e) {}
+  if (!d || !Array.isArray(d.trades)) {
+    _lastSyncInfo = { ok: false, msg: 'אין קובץ סנכרון זמין' };
+    renderAutoSyncStatus();
+    return;
+  }
+  _lastCopyTrader = d.copy_trader || null;
+  // Build an id set of what we already have to avoid O(n²) scan
+  const have = new Set(state.trades.map(t => t.id));
+  let added = 0;
+  for (const st of d.trades) {
+    const mapped = _syncedTradeToJournal(st);
+    if (!have.has(mapped.id)) {
+      state.trades.push(mapped);
+      have.add(mapped.id);
+      added++;
+    }
+  }
+  const mins = d.generated_at
+    ? Math.round((Date.now() - new Date(d.generated_at).getTime()) / 60000)
+    : null;
+  _lastSyncInfo = {
+    ok: true, added, total: d.trades.length,
+    mins,
+    stale: mins == null || mins > 60,
+  };
+  if (added > 0) save();
+  renderAutoSyncStatus();
+  renderCopyTrader();
+  // Only re-render the full UI if we actually added trades — avoids flicker.
+  if (added > 0) {
+    const active = document.querySelector('nav.tabs button.active');
+    if (active && (active.dataset.tab === 'journal' || active.dataset.tab === 'analytics')) {
+      renderAll();
+    }
+  }
+}
+
+function renderAutoSyncStatus() {
+  const host = $('autoSyncStatus');
+  if (!host) return;
+  const info = _lastSyncInfo;
+  if (!info) {
+    host.innerHTML = '';
+    return;
+  }
+  const syncBtn = `<a href="disciplinesync://start"
+      title="מפעיל את הסקריפט ברקע במחשב המקומי — Chromium יעלה ל-20 שניות ואז יוסתר"
+      style="padding:4px 10px;font-size:11px;background:rgba(74,158,255,0.12);color:#4A9EFF;border:1px solid #4A9EFF;border-radius:6px;text-decoration:none;white-space:nowrap;">
+      ▶ הפעל סנכרון מקומי</a>`;
+  if (!info.ok) {
+    host.innerHTML = `<div class="card" style="margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span style="font-size:12px;color:var(--star);">⚠️ ${info.msg}</span>
+        ${syncBtn}
+      </div>
+    </div>`;
+    return;
+  }
+  const color = info.stale ? 'var(--star)' : 'var(--bull)';
+  const icon  = info.stale ? '⚠️' : '✓';
+  const when  = info.mins == null ? '—'
+              : info.mins < 2 ? 'עכשיו'
+              : info.mins < 60 ? `לפני ${info.mins} דק'`
+              : `לפני ${Math.round(info.mins/60)} שע'`;
+  const addedText = info.added > 0 ? `· <strong style="color:var(--bull);">+${info.added} חדשות</strong>` : '';
+  host.innerHTML = `<div class="card" style="margin-bottom:12px;padding:10px 14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;">
+      <span style="color:${color};">
+        ${icon} סנכרון אוטומטי מ-Tradovate · ${when} · ${info.total} עסקאות סה"כ ${addedText}
+      </span>
+      ${syncBtn}
+    </div>
+  </div>`;
+}
+
+function renderCopyTrader() {
+  const host = $('copyTraderHost');
+  if (!host) return;
+  const ct = _lastCopyTrader;
+  if (!ct || !ct.config || !ct.config.enabled) {
+    host.innerHTML = '';
+    return;
+  }
+  const cfg = ct.config;
+  const detected = ct.detected_accounts || [];
+  const recent = ct.recent_decisions || [];
+  const modeColor = cfg.mode === 'live' ? 'var(--bear)' : 'var(--bull)';
+  const modeIcon = cfg.mode === 'live' ? '🔴 LIVE' : '🧪 DRY RUN';
+  const rows = recent.slice().reverse().slice(0, 10).map(d => {
+    const when = d.ts ? new Date(d.ts).toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit'}) : '—';
+    const bm = d.bounded_mirror ? `<div style="color:var(--star);font-size:11px;margin-top:4px;">${d.bounded_mirror}</div>` : '';
+    return `<tr style="border-top:1px solid rgba(255,255,255,0.05);">
+      <td style="padding:6px 8px;color:var(--dim);font-size:11px;white-space:nowrap;">${when}</td>
+      <td style="padding:6px 8px;font-size:12px;"><strong>${d.action||'—'}</strong></td>
+      <td style="padding:6px 8px;color:var(--dim);font-size:11px;">על <strong style="color:var(--text);">${d.source_account||'—'}</strong></td>
+      <td style="padding:6px 8px;color:var(--dim);font-size:11px;">→ ${(d.would_copy_to||[]).join(', ')||'(אין יעדים)'}${bm}</td>
+    </tr>`;
+  }).join('');
+  host.innerHTML = `<div class="card" style="margin-bottom:12px;padding:12px 14px;border:1px solid ${modeColor};">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+      <div style="font-weight:600;">🔁 Copy Trader <span style="color:${modeColor};font-size:12px;margin-right:8px;">${modeIcon}</span></div>
+      <div style="font-size:11px;color:var(--dim);">
+        זוהו אוטומטית ${detected.length} חשבונות: ${detected.map(n => `<code style="background:rgba(255,255,255,0.05);padding:2px 6px;border-radius:4px;">${n}</code>`).join(' ')}
+      </div>
+    </div>
+    <div style="font-size:11px;color:var(--dim);margin-bottom:8px;">
+      כל פעולה באחד החשבונות מועתקת אוטומטית לכל השאר. אם תוסיף/תסיר חשבון — הכל מתעדכן לבד.
+    </div>
+    ${recent.length === 0 ? `<div style="color:var(--dim);font-size:12px;padding:10px;text-align:center;">אין פעילות עדיין — פתח עסקה באחד החשבונות כדי לראות קופי טריידר בפעולה.</div>` :
+      `<table style="width:100%;border-collapse:collapse;">${rows}</table>`}
+  </div>`;
+}
+
+// Auto-sync every 60 seconds (regardless of active tab, so trades appear fast)
+setInterval(syncAutoTrades, 60000);
+
+function renderSudsCard() {
+  const key = 'dt_suds_' + todayKey();
+  const suds = LS.get(key, null);
+  const btns = Array.from({length:11}, (_,i) =>
+    `<button data-v="${i}" class="${suds===i?'selected':''}" onclick="setSuds(${i})">${i}</button>`).join('');
+  const desc = suds === null ? 'עדיין לא סימנת. חובה לסמן לפני עסקה ראשונה.'
+             : suds >= state.settings.sudsMax ? `⛔ SUDS ${suds} — היום לא יום מסחר. תנוח.`
+             : `✓ SUDS ${suds} · אתה במצב טוב. בהצלחה.`;
+  $('sudsCard').innerHTML = `
+    <div style="color:var(--dim);font-size:13px;margin-bottom:4px;">
+      איך אתה מרגיש הבוקר? (0 = רגוע לגמרי, 10 = מתוח / כועס / עייף מאוד)
+    </div>
+    <div class="suds-scale">${btns}</div>
+    <div style="font-size:13px;color:${suds!==null && suds>=state.settings.sudsMax?'var(--bear)':suds!==null?'var(--bull)':'var(--muted)'};margin-top:8px;">${desc}</div>
+  `;
+}
+
+function setSuds(v) {
+  LS.set('dt_suds_' + todayKey(), v);
+  renderAll();
+}
+
+function renderTodayStats() {
+  const trades = todayTrades();
+  const wins = trades.filter(t => t.outcome === 'WIN').length;
+  const losses = trades.filter(t => t.outcome === 'LOSS').length;
+  const net = todayNetPnl();
+  const streak = todayLossStreak();
+  const peak = todayPeakPnl();
+  const giveback = peak > 0 ? Math.round((peak - net) / peak * 100) : 0;
+  $('todayStats').innerHTML = `
+    <div class="card"><div class="stat"><span class="label">עסקאות</span>
+      <span class="value">${trades.length}<span class="sub"> / ${state.settings.maxTrades}</span></span>
+      <span class="sub">${wins} זכיות · ${losses} הפסדים</span></div></div>
+    <div class="card"><div class="stat ${net>0?'pos':net<0?'neg':''}"><span class="label">P&L היום</span>
+      <span class="value">${fmt$(net)}</span>
+      <span class="sub">שיא: ${fmt$(peak)}</span></div></div>
+    <div class="card"><div class="stat ${streak>=2?'neg':''}"><span class="label">רצף הפסדים</span>
+      <span class="value">${streak}</span>
+      <span class="sub">${streak>=state.settings.coolAfter?'⛔ יגרור Cooldown':'תקין'}</span></div></div>
+    <div class="card"><div class="stat ${giveback>state.settings.giveback?'neg':''}"><span class="label">Giveback</span>
+      <span class="value">${peak>0?giveback+'%':'—'}</span>
+      <span class="sub">סף: ${state.settings.giveback}%</span></div></div>
+  `;
+}
+
+
+// ═══════════════════════════════ ENTRY TAB ═══════════════════════════════
+
+function renderEntry() {
+  const st = dayStatus();
+  if (st.kind === 'locked') {
+    $('entryGate').innerHTML = `
+      <div class="cooldown-alert">
+        <div class="icon">🛑</div>
+        <div class="title">כניסה חסומה</div>
+        <div style="color:var(--text);font-size:14px;margin-top:8px;">${st.label}<br><small style="color:var(--dim);">${st.sub}</small></div>
+      </div>`;
+  } else if (st.kind === 'waiting') {
+    $('entryGate').innerHTML = `
+      <div class="cooldown-alert" style="background:rgba(255,180,84,0.08);border-color:var(--star);">
+        <div class="icon">⏳</div>
+        <div class="title" style="color:var(--star);">${st.label}</div>
+        <div style="color:var(--dim);font-size:13px;margin-top:8px;">${st.sub}</div>
+      </div>`;
+  } else $('entryGate').innerHTML = '';
+
+  renderPlaybookPicker();
+  renderPosCalc();
+  renderEntryChecklist();
+  renderEntrySubmit();
+}
+
+function renderPlaybookPicker() {
+  $('playbookPicker').innerHTML = state.playbook.map(p => `
+    <div class="playbook-card ${state.entryPlaybookId===p.id?'selected':''}" onclick="pickPlaybook('${p.id}')">
+      <div class="risk-tier">$${p.riskTier}</div>
+      <div class="name">${p.name}</div>
+      <div class="criteria">${p.criteria}</div>
+    </div>`).join('');
+}
+function pickPlaybook(id) { state.entryPlaybookId = id; renderEntry(); }
+
+function renderPosCalc() {
+  const stopPts = parseFloat($('ent_stop_pts').value) || 0;
+  const targetPts = parseFloat($('ent_target_pts').value) || 0;
+  const symbol = $('ent_symbol').value;
+  const pb = state.playbook.find(p => p.id === state.entryPlaybookId);
+  const riskUsd = pb ? pb.riskTier : 100;
+  // BUGFIX 2026-10-19: MGC/GC were off by 10x (COMEX Gold = 100 troy oz/pt
+  // = $100/pt; Micro Gold = 10 troy oz/pt = $10/pt) — this was sizing gold
+  // positions 10x too large. MCL (Micro WTI, 100 barrels) added: $1/pt = $100.
+  const pointValue = { MNQ: 2, MES: 5, MGC: 10, MCL: 100, NQ: 20, ES: 50, GC: 100 }[symbol] || 2;
+  const contractsRaw = stopPts > 0 ? riskUsd / (stopPts * pointValue) : 0;
+  const contracts = Math.max(0, Math.floor(contractsRaw));
+  const actualRisk = contracts * stopPts * pointValue;
+  const potentialWin = contracts * targetPts * pointValue;
+  const rr = stopPts > 0 && targetPts > 0 ? targetPts / stopPts : 0;
+  $('posCalc').innerHTML = `
+    <div class="grid grid-4">
+      <div class="stat"><span class="label">Setup</span><span class="value" style="font-size:14px;">${pb?pb.name:'לא נבחר'}</span></div>
+      <div class="stat"><span class="label">Stop / Target</span><span class="value">${fmt(stopPts)} / ${fmt(targetPts)}</span><span class="sub">נק'</span></div>
+      <div class="stat ${contracts>0?'pos':'neg'}"><span class="label">חוזים</span><span class="value">${contracts}</span><span class="sub">מקס לפי $${riskUsd}</span></div>
+      <div class="stat ${rr>=2?'pos':'neg'}"><span class="label">R:R</span><span class="value">1:${fmt(rr)}</span><span class="sub">מינימום 1:2</span></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:10px;">
+      <div class="card hi"><div class="stat"><span class="label">סיכון בפועל</span><span class="value neg">${fmt$(-actualRisk)}</span></div></div>
+      <div class="card hi"><div class="stat"><span class="label">רווח אם יעד</span><span class="value pos">${fmt$(potentialWin)}</span></div></div>
+    </div>
+  `;
+}
+
+const entryChecklistItems = [
+  { id: 'pb',        text: 'בחרתי Setup מ-Playbook',        why: 'אין setup ברשימה = אין עסקה.' },
+  { id: 'suds',      text: 'סימנתי SUDS היום ואני מתחת לסף', why: 'מצב רגשי מוכח = כניסה נקייה.' },
+  { id: 'iron',      text: 'המחיר מחוץ לריינג\' אסיה',       why: 'Iron Rule — אסור להיכנס בתוך.' },
+  { id: 'window',    text: 'אני בחלון מסחר תקין',            why: '07:00-16:00 או 17:00-21:00.' },
+  { id: 'rr',        text: 'R:R לפחות 1:2',                  why: 'סיכון/סיכוי נכון = expectancy חיובי.' },
+  { id: 'news',      text: 'אין חדשות High-Impact ב-30 דק\'',  why: 'להימנע מתנועות פאניקה.' },
+  { id: 'no_revenge',text: '⚠️ אני לא נוקם על ההפסד הקודם',    why: 'האויב הכי גדול של סוחר.' },
+  { id: 'calm',      text: '🫁 אני נושם רגוע ולא בלחץ',        why: 'מסחר מלחץ = עסקה גרועה.' },
+];
+
+function renderEntryChecklist() {
+  $('entryChecklist').innerHTML = entryChecklistItems.map(it => `
+    <div class="check-item ${state.entryChecks[it.id]?'checked':''}" onclick="toggleCheck('${it.id}')">
+      <div class="box"></div>
+      <div>
+        <div class="text">${it.text}</div>
+        <div class="why">${it.why}</div>
+      </div>
+    </div>`).join('');
+}
+function toggleCheck(id) {
+  state.entryChecks[id] = !state.entryChecks[id];
+  renderEntryChecklist();
+  renderEntrySubmit();
+}
+
+function renderEntrySubmit() {
+  const allChecked = entryChecklistItems.every(it => state.entryChecks[it.id]);
+  const hasPb = !!state.entryPlaybookId;
+  const st = dayStatus();
+  const canSubmit = allChecked && hasPb && st.kind === 'trading';
+  const reasons = [];
+  if (!hasPb) reasons.push('בחר Setup מ-Playbook');
+  if (!allChecked) reasons.push('סמן את כל הצ\'קליסט');
+  if (st.kind !== 'trading') reasons.push(st.label);
+  $('entrySubmit').innerHTML = `
+    <div class="card">
+      <button class="btn" ${canSubmit?'':'disabled'} onclick="submitEntry()">
+        ${canSubmit ? '🚀 רשום כניסה ליומן' : '❌ ' + reasons.join(' · ')}
+      </button>
+      <div class="helper" style="margin-top:8px;">
+        ${canSubmit ? '✓ כל התנאים תקינים. הוסף את העסקה ליומן ותעקוב.' :
+          'המערכת חוסמת אותך למען הטוב שלך. כל תנאי נבנה מהשיטה שלך + מהמקצוענים.'}
+      </div>
+    </div>`;
+}
+
+function submitEntry() {
+  const suds = LS.get('dt_suds_' + todayKey(), 0);
+  const pb = state.playbook.find(p => p.id === state.entryPlaybookId);
+  const stopPts = parseFloat($('ent_stop_pts').value) || 0;
+  const targetPts = parseFloat($('ent_target_pts').value) || 0;
+  const entry = parseFloat($('ent_entry').value) || null;
+  const symbol = $('ent_symbol').value;
+  const direction = $('ent_direction').value;
+  // Same fix as renderPosCalc(): MGC/GC corrected, MCL added — see note there.
+  const pointValue = { MNQ:2, MES:5, MGC:10, MCL:100, NQ:20, ES:50, GC:100 }[symbol] || 2;
+  const contracts = stopPts > 0 ? Math.floor(pb.riskTier / (stopPts * pointValue)) : 0;
+  const rr = stopPts > 0 ? targetPts / stopPts : 0;
+  // Derive implicit stop/target prices for the journal if entry provided.
+  const stopPrice = entry != null ? (direction === 'LONG' ? entry - stopPts : entry + stopPts) : null;
+  const targetPrice = entry != null ? (direction === 'LONG' ? entry + targetPts : entry - targetPts) : null;
+  const trade = {
+    id: 'm_' + nowMs(), source: 'manual', ts: nowMs(),
+    date: todayKey(),
+    playbook_id: pb.id, playbook_name: pb.name,
+    symbol, direction,
+    entry_price: entry, stop_price: stopPrice, target_price: targetPrice,
+    stop_pts: stopPts, target_pts: targetPts,
+    contracts, rr, risk_usd: pb.riskTier,
+    outcome: 'OPEN', pnl_usd: 0,
+    entry_suds: suds, exit_suds: null,
+    execution_grade: null, mistake_tags: [], review_notes: '',
+    followed_plan: null,
+  };
+  state.trades.push(trade);
+  state.entryChecks = {};
+  state.entryPlaybookId = null;
+  save();
+  showTab('journal');
+  renderAll();
+  alert('✓ העסקה נרשמה ליומן. כשתסגור אותה תוכל למלא סקירה.');
+}
+
+// ═══════════════════════════════ MANUAL LOG (outside hours) ═══════════════════════════════
+
+function toggleManualLog() {
+  const form = $('manualLogForm');
+  const toggle = $('manualLogToggle');
+  if (form.style.display === 'none') {
+    form.style.display = 'block';
+    toggle.textContent = '▲';
+    $('ml_playbook').innerHTML = '<option value="">ללא Setup</option>' +
+      state.playbook.map(p => `<option value="${p.id}">${p.name} · $${p.riskTier}</option>`).join('');
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    $('ml_datetime').value =
+      `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    toggleManualPnl();
+  } else {
+    form.style.display = 'none';
+    toggle.textContent = '▼';
+  }
+}
+
+function toggleManualPnl() {
+  const outcome = $('ml_outcome').value;
+  $('ml_pnl_row').style.display = (outcome === 'OPEN') ? 'none' : 'flex';
+}
+
+function saveManualLog() {
+  const dtStr = $('ml_datetime').value;
+  if (!dtStr) { alert('בחר תאריך ושעה'); return; }
+  const dt = new Date(dtStr);
+  const symbol = $('ml_symbol').value;
+  const direction = $('ml_direction').value;
+  const pbId = $('ml_playbook').value;
+  const pb = state.playbook.find(p => p.id === pbId);
+  const entry = parseFloat($('ml_entry').value);
+  const stopPts = parseFloat($('ml_stop_pts').value);
+  const targetPts = parseFloat($('ml_target_pts').value);
+  const contracts = parseInt($('ml_contracts').value);
+  const outcome = $('ml_outcome').value;
+  const pnl = outcome === 'OPEN' ? 0 : (parseFloat($('ml_pnl').value) || 0);
+
+  if (!entry || !stopPts || !targetPts || !contracts) {
+    alert('חסרים פרטים: מחיר כניסה, נק\' סטופ, נק\' יעד, חוזים'); return;
+  }
+
+  const pointValue = { MNQ:2, MES:5, MGC:10, MCL:100, NQ:20, ES:50, GC:100 }[symbol] || 2;
+  const stopPrice = direction === 'LONG' ? entry - stopPts : entry + stopPts;
+  const targetPrice = direction === 'LONG' ? entry + targetPts : entry - targetPts;
+  const rr = targetPts / stopPts;
+  const riskUsd = contracts * stopPts * pointValue;
+  const pad = n => String(n).padStart(2, '0');
+  const dateKey = `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+
+  state.trades.push({
+    id: 'ml_' + nowMs(),
+    source: 'manual',
+    logged_manually: true,
+    ts: dt.getTime(),
+    date: dateKey,
+    playbook_id: pb ? pb.id : null,
+    playbook_name: pb ? pb.name : 'ללא Setup',
+    symbol, direction,
+    entry_price: entry, stop_price: stopPrice, target_price: targetPrice,
+    stop_pts: stopPts, target_pts: targetPts,
+    contracts, rr, risk_usd: riskUsd,
+    outcome, pnl_usd: pnl,
+    entry_suds: null, exit_suds: null,
+    execution_grade: null, mistake_tags: [], review_notes: '',
+    followed_plan: null,
+  });
+  save();
+  ['ml_entry','ml_stop_pts','ml_target_pts','ml_contracts','ml_pnl'].forEach(id => { $(id).value = ''; });
+  toggleManualLog();
+  renderAll();
+  alert('✓ העסקה נוספה ליומן');
+}
+
+// ═══════════════════════════════ CSV IMPORT (Tradovate Performance) ═══════════════════════════════
+// Tradovate's "Performance" export has one row per round-trip trade. Map it into
+// the terminal's trade shape, dedupe on buyFillId+sellFillId (stable across re-imports).
+
+function _tradovateTs(s) {
+  const t = (s || '').trim();
+  if (!t) return 0;
+  const parts = t.split(' ');
+  const [mm, dd, yyyy] = (parts[0] || '').split('/');
+  const [hh, mi, ss] = (parts[1] || '0:0:0').split(':');
+  return new Date(+yyyy, +mm - 1, +dd, +hh || 0, +mi || 0, +ss || 0).getTime();
+}
+
+function _parsePnl(s) {
+  const t = (s || '').trim();
+  if (!t) return 0;
+  // "$(26.50)" = -$26.50 (accounting notation); "$312.50" = +$312.50
+  const neg = t.startsWith('$(');
+  const n = parseFloat(t.replace(/[$(),\s]/g, ''));
+  return isNaN(n) ? 0 : (neg ? -n : n);
+}
+
+const CSV_MIN_DURATION_MS = 30 * 1000;   // skip trades shorter than this (likely accidental/scratch)
+
+function parseTradovateCsv(text) {
+  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (lines.length < 2) return { trades: [], shortSkipped: 0 };
+  const headers = lines[0].split(',').map(h => h.trim());
+  const col = name => headers.indexOf(name);
+  const i = {
+    symbol: col('symbol'), buyFillId: col('buyFillId'), sellFillId: col('sellFillId'),
+    qty: col('qty'), buyPrice: col('buyPrice'), sellPrice: col('sellPrice'),
+    pnl: col('pnl'), boughtTs: col('boughtTimestamp'), soldTs: col('soldTimestamp'),
+  };
+  // Minimum required columns to be a Tradovate Performance CSV
+  for (const k of ['symbol','buyFillId','sellFillId','qty','buyPrice','sellPrice','pnl','boughtTs','soldTs']) {
+    if (i[k] < 0) throw new Error(`חסרה עמודה חובה: ${k === 'boughtTs' ? 'boughtTimestamp' : k === 'soldTs' ? 'soldTimestamp' : k}`);
+  }
+  const trades = [];
+  let shortSkipped = 0;
+  for (let r = 1; r < lines.length; r++) {
+    const cols = lines[r].split(',');
+    if (cols.length < headers.length) continue;
+    const rawSymbol = (cols[i.symbol] || '').trim();
+    // Strip futures contract code: MNQZ6→MNQ, MCLF7→MCL, MESZ6→MES, MGCG7→MGC …
+    const symbol = rawSymbol.replace(/[FGHJKMNQUVXZ]\d+$/, '');
+    const boughtTs = _tradovateTs(cols[i.boughtTs]);
+    const soldTs   = _tradovateTs(cols[i.soldTs]);
+    // Skip very-short round trips — the user doesn't want accidental in/out noise
+    if (boughtTs && soldTs && Math.abs(boughtTs - soldTs) < CSV_MIN_DURATION_MS) {
+      shortSkipped++; continue;
+    }
+    // Direction: whichever side happened FIRST is the entry. Sold first → SHORT.
+    const direction = (boughtTs > soldTs) ? 'SHORT' : 'LONG';
+    const buyPrice  = parseFloat(cols[i.buyPrice]);
+    const sellPrice = parseFloat(cols[i.sellPrice]);
+    const entry = direction === 'LONG' ? buyPrice  : sellPrice;
+    const exit  = direction === 'LONG' ? sellPrice : buyPrice;
+    const entryTs = direction === 'LONG' ? boughtTs : soldTs;
+    const pnl = _parsePnl(cols[i.pnl]);
+    const contracts = parseInt(cols[i.qty]) || 0;
+    const id = 'csv_' + (cols[i.buyFillId] || '').trim() + '_' + (cols[i.sellFillId] || '').trim();
+    const dateKey = entryTs
+      ? new Date(entryTs - new Date(entryTs).getTimezoneOffset()*60000).toISOString().slice(0,10)
+      : todayKey();
+    trades.push({
+      id, source: 'auto', auto_synced: true,
+      ts: entryTs, date: dateKey,
+      playbook_id: null,
+      playbook_name: 'ייבוא מ-Tradovate',
+      symbol, direction,
+      entry_price: entry, exit_price: exit,
+      stop_price: null, target_price: null,
+      stop_pts: null, target_pts: null,
+      contracts,
+      rr: 0, risk_usd: 0,
+      outcome: pnl > 0 ? 'WIN' : pnl < 0 ? 'LOSS' : 'WIN',
+      pnl_usd: pnl,
+      entry_suds: null, exit_suds: null,
+      execution_grade: null, mistake_tags: [], review_notes: '',
+      followed_plan: null,
+    });
+  }
+  return { trades, shortSkipped };
+}
+
+function importTradovateCsv(text) {
+  const status = $('csvImportStatus');
+  let parsed;
+  try {
+    parsed = parseTradovateCsv(text);
+  } catch (e) {
+    status.style.display = 'block';
+    status.innerHTML = `<span style="color:var(--bear);">❌ ${e.message}</span>`;
+    return;
+  }
+  const have = new Set(state.trades.map(t => t.id));
+  let added = 0, dup = 0;
+  for (const t of parsed.trades) {
+    if (have.has(t.id)) { dup++; continue; }
+    state.trades.push(t);
+    have.add(t.id);
+    added++;
+  }
+  if (added > 0) save();
+  renderAll();
+  const totalInFile = parsed.trades.length + parsed.shortSkipped;
+  const parts = [`<span style="color:var(--bull);">✓ נוספו ${added} עסקאות חדשות</span>`];
+  if (dup > 0) parts.push(`<span style="color:var(--muted);">${dup} כבר היו ביומן</span>`);
+  if (parsed.shortSkipped > 0) parts.push(`<span style="color:var(--star);">${parsed.shortSkipped} קצרות מ-30 שניות (דולגו)</span>`);
+  parts.push(`<span style="color:var(--muted);">סה"כ ${totalInFile} בקובץ</span>`);
+  status.style.display = 'block';
+  status.innerHTML = parts.join(' · ');
+}
+
+function triggerCsvUpload() { $('csvFile').click(); }
+
+function handleCsvUpload(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  _readCsvFile(file);
+  e.target.value = '';
+}
+
+function _readCsvFile(file) {
+  const reader = new FileReader();
+  reader.onload = ev => importTradovateCsv(ev.target.result);
+  reader.onerror = () => {
+    const s = $('csvImportStatus');
+    s.style.display = 'block';
+    s.innerHTML = `<span style="color:var(--bear);">❌ לא ניתן לקרוא את הקובץ</span>`;
+  };
+  reader.readAsText(file);
+}
+
+// Drag-and-drop on the whole drop zone
+document.addEventListener('DOMContentLoaded', () => {
+  const zone = document.getElementById('csvDropZone');
+  if (!zone) return;
+  ['dragenter','dragover'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.add('dragover');
+  }));
+  ['dragleave','drop'].forEach(ev => zone.addEventListener(ev, e => {
+    e.preventDefault(); e.stopPropagation();
+    zone.classList.remove('dragover');
+  }));
+  zone.addEventListener('drop', e => {
+    const file = (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+    if (file) _readCsvFile(file);
+  });
+});
+
+// ═══════════════════════════════ JOURNAL TAB ═══════════════════════════════
+
+function renderJournal() {
+  const rng = $('journalFilterRange').value;
+  let trades = [...state.trades];
+
+  const now = new Date();
+  if (rng === 'today') trades = trades.filter(t => t.date === todayKey());
+  else if (rng === 'week') {
+    const cutoff = new Date(now); cutoff.setDate(cutoff.getDate() - 7);
+    trades = trades.filter(t => new Date(t.date) >= cutoff);
+  } else if (rng === 'month') {
+    const cutoff = new Date(now); cutoff.setDate(cutoff.getDate() - 30);
+    trades = trades.filter(t => new Date(t.date) >= cutoff);
+  }
+  trades.sort((a,b) => b.ts - a.ts);
+
+  if (trades.length === 0) {
+    $('journalTable').innerHTML = `<div class="empty-hint">אין עסקאות בטווח הזה עדיין.</div>`;
+    return;
+  }
+  const rows = trades.map(t => {
+    const isOpen = t.outcome === 'OPEN' || t.outcome == null;
+    const shots = _tradeShots(t);
+    const shotCell = shots.length > 0
+      ? `<img src="${shots[0]}" class="shot-thumb" onclick="event.stopPropagation();openShotFull('${shots[0].replace(/'/g,"\\'")}')"/>` +
+        (shots.length > 1 ? `<span class="shot-badge">+${shots.length-1}</span>` : '')
+      : '<span style="color:var(--muted);">—</span>';
+    const autoIcon = t.auto_synced ? '<span title="סונכרן אוטומטית" style="color:var(--info);margin-left:4px;">⚡</span>' : '';
+    return `
+    <tr onclick="openReview('${t.id}')">
+      <td class="mono">${autoIcon}${(t.date||'').slice(5)}</td>
+      <td>${t.symbol||''}</td>
+      <td class="${t.direction==='LONG'?'pos':'neg'}">${t.direction||''}</td>
+      <td class="mono">${fmt(t.entry_price)}</td>
+      <td class="mono">${fmt(t.rr)}</td>
+      <td class="${(t.pnl_usd||0)>0?'pos':(t.pnl_usd||0)<0?'neg':''}">${isOpen?'—':fmt$(t.pnl_usd)}</td>
+      <td>${isOpen?'<span class="tag b">OPEN</span>':t.outcome==='WIN'?'<span class="tag a">WIN</span>':'<span class="tag c">LOSS</span>'}</td>
+      <td>${t.execution_grade?`<span class="tag ${t.execution_grade.toLowerCase()}">${t.execution_grade}</span>`:'—'}</td>
+      <td>${shotCell}</td>
+    </tr>`;
+  }).join('');
+  $('journalTable').innerHTML = `
+    <table class="data">
+      <thead><tr>
+        <th>תאריך</th><th>נכס</th><th>כיוון</th><th>כניסה</th><th>R:R</th><th>P&L</th><th>תוצאה</th><th>ציון</th><th>📸</th>
+      </tr></thead><tbody>${rows}</tbody>
+    </table>`;
+}
+
+// ═══════════════════════════════ REVIEW MODAL ═══════════════════════════════
+
+// id = stable identifier saved on the trade (for history + analytics); label = Hebrew UI text.
+const MISTAKE_TAGS = [
+  { id: 'revenge',                label: 'נקמה' },
+  { id: 'chased-entry',           label: 'רדיפה אחרי כניסה' },
+  { id: 'no-setup',               label: 'בלי Setup' },
+  { id: 'moved-stop',             label: 'הזזת סטופ' },
+  { id: 'size-too-big',           label: 'גודל גדול מדי' },
+  { id: 'held-past-invalidation', label: 'החזקה אחרי שבירת תיזה' },
+  { id: 'exit-too-early',         label: 'יציאה מוקדמת' },
+  { id: 'exit-too-late',          label: 'יציאה מאוחרת' },
+  { id: 'ignored-news',           label: 'התעלמות מחדשות' },
+  { id: 'overtrade',              label: 'יותר מדי עסקאות' },
+  { id: 'inside-range',           label: 'כניסה בתוך ריינג\' אסיה' },
+  { id: 'outside-window',         label: 'מחוץ לחלון מסחר' },
+];
+
+let reviewTradeId = null;
+function openReview(id) {
+  reviewTradeId = id;
+  const t = state.trades.find(x => x.id === id);
+  if (!t) return;
+  const isOpen = t.outcome === 'OPEN';
+  $('reviewContent').innerHTML = `
+    <div class="stat" style="margin-bottom:16px;">
+      <span class="label">${t.playbook_name} · ${t.symbol} · ${t.direction}</span>
+      <span class="value" style="font-size:16px;">${fmt(t.entry_price)} → SL ${fmt(t.stop_price)} · TP ${fmt(t.target_price)}</span>
+    </div>
+    <h4 style="margin:16px 0 8px;">${isOpen ? 'סגור את העסקה:' : '✏️ תוצאה ו-P&L · ניתן לעדכן'}</h4>
+    <div class="form-row">
+      <label>תוצאה</label>
+      <select id="r_outcome">
+        <option value="WIN" ${t.outcome==='WIN'?'selected':''}>WIN · הגיע ליעד</option>
+        <option value="LOSS" ${t.outcome==='LOSS'?'selected':''}>LOSS · נפגע בסטופ</option>
+        ${isOpen?`<option value="OPEN" selected>OPEN · עדיין פתוחה</option>`:''}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>P&L בפועל ($)</label>
+      <input type="number" id="r_pnl" step="0.01" value="${!isOpen ? (t.pnl_usd ?? '') : ''}">
+    </div>
+    <h4 style="margin:16px 0 8px;">📝 סקירה:</h4>
+    <div class="form-row">
+      <label>ציון ביצוע</label>
+      <select id="r_grade">
+        <option value="A">A · Textbook</option>
+        <option value="B">B · טוב אבל לא מושלם</option>
+        <option value="C">C · כניסה חלשה / שברתי כלל</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>עקבתי אחרי התוכנית?</label>
+      <select id="r_plan">
+        <option value="1">כן, 100%</option>
+        <option value="0">לא</option>
+      </select>
+    </div>
+    <div>
+      <label style="color:var(--dim);font-size:13px;">טעויות (סמן כמה שרלוונטי):</label>
+      <div class="tag-picker" id="r_tags">
+        ${MISTAKE_TAGS.map(tag => {
+          const on = (t.mistake_tags||[]).includes(tag.id) ? 'on' : '';
+          return `<span class="t ${on}" data-tag="${tag.id}" onclick="this.classList.toggle('on')">${tag.label}</span>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="form-row" style="align-items:flex-start;">
+      <label style="margin-top:9px;">מה למדתי?</label>
+      <textarea id="r_notes" rows="3" placeholder="שיעור אחד במשפט..."
+        style="color:#E4E7EB;background:#0A0E17;min-height:80px;direction:rtl;text-align:right;line-height:1.5;">${t.review_notes || ''}</textarea>
+    </div>
+    <div class="form-row">
+      <label>SUDS ביציאה</label>
+      <input type="number" id="r_exit_suds" min="0" max="10" placeholder="0-10">
+    </div>
+
+    <h4 style="margin:16px 0 8px;">📸 צילומי מסך של הגרף (אופציונלי · אפשר כמה):</h4>
+    <div id="shotDrop"></div>
+    <input type="file" id="shotFile" accept="image/*" multiple style="display:none;" onchange="handleShotUpload(event)">
+
+    <button class="btn" onclick="saveReview()" style="width:100%;margin-top:12px;">💾 שמור סקירה</button>
+    <button class="btn ghost small" onclick="deleteTrade('${t.id}')" style="width:100%;margin-top:8px;">🗑️ מחק עסקה</button>
+  `;
+  pendingShots = _tradeShots(t).slice();   // working copy for this modal session
+  renderShotGallery();
+  $('reviewModal').classList.add('open');
+}
+function closeReview() {
+  $('reviewModal').classList.remove('open');
+  reviewTradeId = null;
+}
+// ═══════════════════════════════ SCREENSHOT SUPPORT ═══════════════════════════════
+// Trades now hold `screenshots: []` (array of data URLs). Legacy `screenshot` is read on
+// modal open and converted to the array; `pendingShots` is the working copy for the open modal.
+
+let pendingShots = [];
+
+function _tradeShots(t) {
+  if (Array.isArray(t.screenshots)) return t.screenshots;
+  if (t.screenshot) return [t.screenshot];
+  return [];
+}
+
+function renderShotGallery() {
+  const drop = $('shotDrop');
+  if (!drop) return;
+  const addBtn = `<div class="shot-add-more" onclick="triggerShotUpload()">➕ הוסף<br><span style="font-size:10px;">Ctrl+V להדבקה</span></div>`;
+  if (pendingShots.length === 0) {
+    drop.innerHTML = `<div class="shot-gallery">${addBtn}</div>
+      <div style="color:var(--muted);font-size:11px;margin-top:6px;">אפשר להעלות כמה תמונות ולהדביק עם Ctrl+V</div>`;
+    return;
+  }
+  const items = pendingShots.map((url, i) => `
+    <div class="shot-item">
+      <img src="${url}" onclick="openShotFull('${url.replace(/'/g,"\\'")}')">
+      <button class="shot-del" onclick="event.stopPropagation();removeShot(${i})" title="מחק">✕</button>
+    </div>`).join('');
+  drop.innerHTML = `<div class="shot-gallery">${items}${addBtn}</div>`;
+}
+
+function triggerShotUpload() { $('shotFile').click(); }
+
+function handleShotUpload(e) {
+  const files = Array.from(e.target.files || []);
+  files.forEach(f => _compressAndAdd(f));
+  e.target.value = '';   // allow re-selecting the same file
+}
+
+function _compressAndAdd(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX_W = 1000;
+      const scale = img.width > MAX_W ? MAX_W / img.width : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      pendingShots.push(canvas.toDataURL('image/jpeg', 0.72));
+      renderShotGallery();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeShot(i) {
+  pendingShots.splice(i, 1);
+  renderShotGallery();
+}
+
+function openShotFull(dataUrl) {
+  $('shotModalImg').src = dataUrl;
+  $('shotModal').classList.add('open');
+}
+
+// Global Ctrl+V handler when review modal is open — adds pasted image to the gallery
+document.addEventListener('paste', e => {
+  if (!$('reviewModal').classList.contains('open')) return;
+  const items = (e.clipboardData || {}).items || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) _compressAndAdd(file);
+    }
+  }
+});
+
+function saveReview() {
+  const t = state.trades.find(x => x.id === reviewTradeId);
+  if (!t) return;
+  const wasOpen = t.outcome === 'OPEN';
+  const newOutcome = $('r_outcome').value;
+  const newPnl = parseFloat($('r_pnl').value) || 0;
+  // Cooldown fires only on the transition OPEN → LOSS, not on edits of already-closed trades
+  if (wasOpen && newOutcome === 'LOSS') {
+    const streak = todayLossStreak() + 1;
+    if (streak >= state.settings.coolAfter) {
+      state.cooldownUntil = nowMs() + state.settings.coolMin * 60000;
+    }
+  }
+  t.outcome = newOutcome;
+  t.pnl_usd = newOutcome === 'OPEN' ? 0 : newPnl;
+  t.execution_grade = $('r_grade').value;
+  t.followed_plan = $('r_plan').value === '1';
+  t.mistake_tags = Array.from(document.querySelectorAll('#r_tags .t.on')).map(el => el.dataset.tag);
+  t.review_notes = $('r_notes').value;
+  t.exit_suds = parseFloat($('r_exit_suds').value) || null;
+  t.screenshots = pendingShots.slice();
+  delete t.screenshot;   // drop legacy single-screenshot field
+  save();
+  closeReview();
+  renderAll();
+}
+function deleteTrade(id) {
+  if (!confirm('בטוח למחוק?')) return;
+  state.trades = state.trades.filter(t => t.id !== id);
+  save();
+  closeReview();
+  renderAll();
+}
+
+// ═══════════════════════════════ ANALYTICS ═══════════════════════════════
+
+function renderAnalytics() {
+  const trades = state.trades.filter(t => t.outcome && t.outcome !== 'OPEN');
+  const week = trades.filter(t => {
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 7);
+    return new Date(t.date) >= cutoff;
+  });
+  const wins = week.filter(t => t.outcome === 'WIN');
+  const losses = week.filter(t => t.outcome === 'LOSS');
+  const wr = week.length ? Math.round(wins.length / week.length * 100) : 0;
+  const netW = week.reduce((s,t) => s + (t.pnl_usd||0), 0);
+  const followed = week.filter(t => t.followed_plan).length;
+  const discipline = week.length ? Math.round(followed / week.length * 100) : 0;
+
+  $('weeklyStats').innerHTML = `
+    <div class="card"><div class="stat"><span class="label">עסקאות</span>
+      <span class="value">${week.length}</span><span class="sub">${wins.length}W · ${losses.length}L</span></div></div>
+    <div class="card"><div class="stat ${wr>=50?'pos':'neg'}"><span class="label">Win Rate</span>
+      <span class="value">${wr}%</span></div></div>
+    <div class="card"><div class="stat ${netW>0?'pos':netW<0?'neg':''}"><span class="label">Net P&L</span>
+      <span class="value">${fmt$(netW)}</span></div></div>
+    <div class="card"><div class="stat ${discipline>=80?'pos':discipline>=60?'hi':'neg'}"><span class="label">Discipline %</span>
+      <span class="value">${discipline}%</span><span class="sub">עקבת אחרי התוכנית</span></div></div>
+  `;
+
+  const rs = week.map(t => {
+    const rMult = t.pnl_usd / (t.risk_usd || 100);
+    return rMult;
+  });
+  const avgR = rs.length ? rs.reduce((s,x)=>s+x,0) / rs.length : 0;
+  const stdR = rs.length > 1 ? Math.sqrt(rs.reduce((s,x)=>s+(x-avgR)**2,0)/rs.length) : 0;
+  const sqn = stdR > 0 ? (avgR / stdR) * Math.sqrt(rs.length) : 0;
+  const sqnLabel = sqn > 2.5 ? '🏆 ELITE' : sqn > 2 ? '✅ GOOD' : sqn > 1.6 ? '⚠️ AVERAGE' : sqn > 0 ? '❌ POOR' : '—';
+  const sqnColor = sqn > 2 ? 'pos' : sqn > 1.6 ? 'hi' : 'neg';
+  $('sqnCard').innerHTML = `
+    <div class="grid grid-3">
+      <div class="stat ${sqnColor}"><span class="label">SQN שבועי</span>
+        <span class="value">${fmt(sqn)}</span><span class="sub">${sqnLabel}</span></div>
+      <div class="stat"><span class="label">R ממוצע</span>
+        <span class="value">${fmt(avgR)}</span></div>
+      <div class="stat"><span class="label">Std Dev</span>
+        <span class="value">${fmt(stdR)}</span></div>
+    </div>
+    <div class="helper" style="margin-top:10px;">
+      SQN מעל 2.0 = מערכת טובה · מעל 2.5 = ELITE · מתחת ל-1.6 = צריך תיקון (Van Tharp)
+    </div>`;
+
+  $('disciplineCard').innerHTML = `
+    <div class="progress"><div class="progress-bar ${discipline>=80?'':discipline>=60?'warn':'bad'}" style="width:${discipline}%;"></div></div>
+    <div class="grid grid-3" style="margin-top:12px;">
+      <div class="stat"><span class="label">עקבת</span><span class="value">${followed}/${week.length}</span></div>
+      <div class="stat"><span class="label">Grade A</span><span class="value">${week.filter(t=>t.execution_grade==='A').length}</span></div>
+      <div class="stat"><span class="label">טעויות שסומנו</span><span class="value">${week.reduce((s,t)=>s+(t.mistake_tags||[]).length,0)}</span></div>
+    </div>
+  `;
+
+  renderInsights(week);
+  renderByHour(week);
+  // Heatmaps use ALL closed trades — need volume to reveal patterns.
+  renderHeatmapDayHour(trades);
+  renderHeatmapCalendar(trades);
+  renderHeatmapSetupSymbol(trades);
+}
+
+function renderInsights(week) {
+  if (week.length < 5) {
+    $('insights').innerHTML = `<div class="empty-hint">צריך לפחות 5 עסקאות סגורות כדי לזהות דפוסים.</div>`;
+    return;
+  }
+  const insights = [];
+  const tags = {};
+  week.forEach(t => (t.mistake_tags || []).forEach(x => tags[x] = (tags[x]||0) + 1));
+  const topMistake = Object.entries(tags).sort((a,b) => b[1] - a[1])[0];
+  if (topMistake) {
+    const tagLabel = (MISTAKE_TAGS.find(m => m.id === topMistake[0]) || {}).label || topMistake[0];
+    insights.push(`🔴 <strong>הטעות הכי נפוצה שלך:</strong> "${tagLabel}" קרתה ${topMistake[1]} פעמים השבוע.`);
+  }
+
+  const byHour = {};
+  week.forEach(t => {
+    const h = new Date(t.ts).getHours();
+    byHour[h] = byHour[h] || { wins:0, losses:0, pnl:0 };
+    if (t.outcome === 'WIN') byHour[h].wins++;
+    if (t.outcome === 'LOSS') byHour[h].losses++;
+    byHour[h].pnl += t.pnl_usd || 0;
+  });
+  const worst = Object.entries(byHour).filter(([_,v]) => v.wins+v.losses >= 2)
+    .sort((a,b) => a[1].pnl - b[1].pnl)[0];
+  if (worst) insights.push(`⏰ <strong>השעה הכי גרועה:</strong> ${worst[0]}:00 · ${fmt$(worst[1].pnl)} P&L (${worst[1].wins}W ${worst[1].losses}L)`);
+
+  const revenge = week.filter(t => (t.mistake_tags || []).includes('revenge'));
+  if (revenge.length > 0) {
+    const revP = revenge.reduce((s,t) => s + (t.pnl_usd||0), 0);
+    insights.push(`⚠️ <strong>עסקאות נקמה השבוע:</strong> ${revenge.length} עסקאות · ${fmt$(revP)}. כאב מוכיח שזה עולה כסף.`);
+  }
+  const followed = week.filter(t => t.followed_plan);
+  const notFollowed = week.filter(t => t.followed_plan === false);
+  if (followed.length && notFollowed.length) {
+    const fP = followed.reduce((s,t)=>s+(t.pnl_usd||0),0);
+    const nfP = notFollowed.reduce((s,t)=>s+(t.pnl_usd||0),0);
+    insights.push(`🎯 <strong>עקבת אחרי התוכנית:</strong> ${fmt$(fP)}. <strong>סטית ממנה:</strong> ${fmt$(nfP)}. ההוכחה מול העיניים.`);
+  }
+  const highSuds = week.filter(t => t.entry_suds >= 6);
+  const lowSuds = week.filter(t => t.entry_suds <= 3);
+  if (highSuds.length >= 2 && lowSuds.length >= 2) {
+    const hP = highSuds.reduce((s,t)=>s+(t.pnl_usd||0),0);
+    const lP = lowSuds.reduce((s,t)=>s+(t.pnl_usd||0),0);
+    insights.push(`🧠 <strong>SUDS גבוה vs נמוך:</strong> P&L במצב מתוח ${fmt$(hP)} · במצב רגוע ${fmt$(lP)}. הראש שולט בכיס.`);
+  }
+
+  $('insights').innerHTML = insights.length ? insights.map(i =>
+    `<div class="coach-card" style="margin-bottom:8px;"><div class="body">${i}</div></div>`).join('')
+    : `<div class="empty-hint">עדיין לא זוהו דפוסים. תמשיך למלא סקירות אחרי כל עסקה.</div>`;
+}
+
+function renderByHour(week) {
+  const byHour = {};
+  week.forEach(t => {
+    const h = new Date(t.ts).getHours();
+    byHour[h] = byHour[h] || { wins:0, losses:0 };
+    if (t.outcome === 'WIN') byHour[h].wins++;
+    if (t.outcome === 'LOSS') byHour[h].losses++;
+  });
+  const hours = Object.keys(byHour).sort();
+  if (!hours.length) { $('byHour').innerHTML = `<div class="helper">אין נתונים.</div>`; return; }
+  $('byHour').innerHTML = hours.map(h => {
+    const v = byHour[h];
+    const total = v.wins + v.losses;
+    const wr = Math.round(v.wins / total * 100);
+    return `
+      <div class="hbar">
+        <span class="lbl mono">${h}:00</span>
+        <div class="bar-wrap"><div class="bar ${wr<50?'neg':''}" style="width:${wr}%;"></div></div>
+        <span class="val">${wr}% (${v.wins}W ${v.losses}L)</span>
+      </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════ HEATMAPS ═══════════════════════════════
+// Shared color scale: map a P&L value to a background (red/green) with intensity
+// based on magnitude relative to the max absolute value in the data set.
+function _hmColor(val, maxAbs) {
+  if (!val || !maxAbs) return 'var(--panel-hi)';
+  const intensity = Math.min(1, Math.abs(val) / maxAbs);
+  const alpha = 0.15 + 0.80 * intensity;
+  const rgb = val > 0 ? '0,217,163' : '255,92,122';
+  return `rgba(${rgb},${alpha.toFixed(2)})`;
+}
+function _hmTextColor(val, maxAbs) {
+  if (!val || !maxAbs) return 'var(--dim)';
+  const intensity = Math.min(1, Math.abs(val) / maxAbs);
+  return intensity > 0.5 ? '#0A0E17' : 'var(--text)';
+}
+
+// 1) DAY × HOUR (7 rows × 24 cols) — colored by P&L; cell shows net ($ short form)
+function renderHeatmapDayHour(trades) {
+  const host = $('heatmapDayHour');
+  if (!trades.length) {
+    host.innerHTML = `<div class="empty-hint">אין עסקאות סגורות.</div>`;
+    return;
+  }
+  const days = ['א','ב','ג','ד','ה','ו','ש'];
+  const cells = {};   // key = `${day}-${hour}` → {pnl, count}
+  trades.forEach(t => {
+    const d = new Date(t.ts);
+    const key = `${d.getDay()}-${d.getHours()}`;
+    cells[key] = cells[key] || { pnl: 0, count: 0, wins: 0, losses: 0 };
+    cells[key].pnl += t.pnl_usd || 0;
+    cells[key].count++;
+    if (t.outcome === 'WIN') cells[key].wins++;
+    if (t.outcome === 'LOSS') cells[key].losses++;
+  });
+  const maxAbs = Math.max(0.01, ...Object.values(cells).map(c => Math.abs(c.pnl)));
+
+  let html = `<div class="hm-wrap"><div class="hm-grid"
+    style="grid-template-columns: 40px repeat(24, 1fr);">`;
+  // Header row
+  html += `<div class="hm-head"></div>`;
+  for (let h = 0; h < 24; h++) html += `<div class="hm-head">${h}</div>`;
+  // Data rows
+  for (let d = 0; d < 7; d++) {
+    html += `<div class="hm-row-lbl">${days[d]}</div>`;
+    for (let h = 0; h < 24; h++) {
+      const c = cells[`${d}-${h}`];
+      if (!c) {
+        html += `<div class="hm-cell empty"></div>`;
+      } else {
+        const bg = _hmColor(c.pnl, maxAbs);
+        const fg = _hmTextColor(c.pnl, maxAbs);
+        const shortPnl = Math.abs(c.pnl) >= 1000 ? (c.pnl/1000).toFixed(1)+'k' : Math.round(c.pnl);
+        html += `<div class="hm-cell" style="background:${bg};color:${fg};font-weight:700;">
+          ${shortPnl}
+          <div class="hm-tip">יום ${days[d]} · ${h}:00 · ${fmt$(c.pnl)} · ${c.wins}W ${c.losses}L</div>
+        </div>`;
+      }
+    }
+  }
+  html += `</div></div>`;
+  html += `<div class="hm-legend">
+    <span>הפסד</span>
+    <span class="sq" style="background:rgba(255,92,122,0.95);"></span>
+    <span class="sq" style="background:rgba(255,92,122,0.55);"></span>
+    <span class="sq" style="background:var(--panel-hi);"></span>
+    <span class="sq" style="background:rgba(0,217,163,0.55);"></span>
+    <span class="sq" style="background:rgba(0,217,163,0.95);"></span>
+    <span>רווח</span>
+  </div>`;
+  html += `<div class="helper" style="margin-top:8px;">כל תא = סכום P&L בכל העסקאות שנפתחו באותה שעה באותו יום. רחף על תא לפרטים.</div>`;
+  host.innerHTML = html;
+}
+
+// 2) MONTHLY TRADING CALENDAR — Lucid-style: big cells with P&L + WR per day, month navigation
+let _calMonth = null;  // the Date for the 1st of the currently-shown month; null = this month
+
+function calNav(delta) {
+  const base = _calMonth || (() => { const d = new Date(); d.setDate(1); d.setHours(0,0,0,0); return d; })();
+  _calMonth = new Date(base.getFullYear(), base.getMonth() + delta, 1);
+  renderAnalytics();
+}
+function calReset() { _calMonth = null; renderAnalytics(); }
+
+function renderHeatmapCalendar(trades) {
+  const host = $('heatmapCalendar');
+  // Initialize current month (first-of-month at midnight) if not navigated yet
+  if (!_calMonth) {
+    _calMonth = new Date();
+    _calMonth.setDate(1); _calMonth.setHours(0,0,0,0);
+  }
+  const monthDate = _calMonth;
+  const year = monthDate.getFullYear();
+  const month = monthDate.getMonth();
+  const monthsHe = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+  const wdays = ['SUN','MON','TUE','WED','THU','FRI','SAT'];
+
+  // Per-day aggregates for this month only
+  const byDay = {};   // key = day-of-month → { pnl, wins, losses, count }
+  trades.forEach(t => {
+    const d = new Date(t.ts);
+    if (d.getFullYear() !== year || d.getMonth() !== month) return;
+    const key = d.getDate();
+    byDay[key] = byDay[key] || { pnl: 0, wins: 0, losses: 0, count: 0 };
+    byDay[key].pnl += t.pnl_usd || 0;
+    byDay[key].count++;
+    if (t.outcome === 'WIN') byDay[key].wins++;
+    if (t.outcome === 'LOSS') byDay[key].losses++;
+  });
+
+  // Build the month grid — first cell = 1st of month, prefixed with empties up to its weekday
+  const firstDow = new Date(year, month, 1).getDay();        // 0=Sun..6=Sat
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  let cellsHtml = '';
+  // Empty leading cells
+  for (let i = 0; i < firstDow; i++) cellsHtml += `<div class="cal-day empty"></div>`;
+  // Day cells
+  for (let d = 1; d <= daysInMonth; d++) {
+    const c = byDay[d];
+    if (!c) {
+      cellsHtml += `<div class="cal-day"><div class="daynum">${d}</div></div>`;
+    } else {
+      const isWin = c.pnl >= 0;
+      const wr = c.count ? Math.round(c.wins / c.count * 100) : 0;
+      const sign = c.pnl >= 0 ? '' : '-';
+      const amt = Math.abs(c.pnl).toLocaleString('en', { maximumFractionDigits: 2 });
+      cellsHtml += `<div class="cal-day hasData ${isWin?'win':'loss'}"
+        title="${d}/${month+1}/${year} · ${c.wins}W ${c.losses}L">
+        <div class="daynum">${d}</div>
+        <div class="pnl ${isWin?'win':'loss'}">${sign}$${amt}</div>
+        <div class="wr">${wr}%</div>
+      </div>`;
+    }
+  }
+  // Trailing empty cells to complete last week
+  const used = firstDow + daysInMonth;
+  const trail = (7 - (used % 7)) % 7;
+  for (let i = 0; i < trail; i++) cellsHtml += `<div class="cal-day empty"></div>`;
+
+  // Month totals for the summary strip
+  const monthTrades = Object.values(byDay);
+  const activeDays = monthTrades.length;
+  const totalPnl = monthTrades.reduce((s, c) => s + c.pnl, 0);
+  const totalWins = monthTrades.reduce((s, c) => s + c.wins, 0);
+  const totalLosses = monthTrades.reduce((s, c) => s + c.losses, 0);
+  const totalTrades = totalWins + totalLosses;
+  const monthWR = totalTrades ? Math.round(totalWins / totalTrades * 100) : 0;
+  const totalClass = totalPnl > 0 ? 'pos' : totalPnl < 0 ? 'neg' : '';
+  const totalSign = totalPnl >= 0 ? '+' : '-';
+  const totalAmt = Math.abs(totalPnl).toLocaleString('en', { maximumFractionDigits: 0 });
+
+  host.innerHTML = `
+    <div class="cal-nav">
+      <button onclick="calNav(-1)" title="חודש קודם">←</button>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div class="title">${monthsHe[month]} ${year}</div>
+        <button onclick="calReset()" title="היום" style="width:auto;padding:0 12px;font-size:11px;">היום</button>
+      </div>
+      <button onclick="calNav(1)" title="חודש הבא">→</button>
+    </div>
+    <div class="cal-grid">
+      ${wdays.map(w => `<div class="cal-wd-head">${w}</div>`).join('')}
+      ${cellsHtml}
+    </div>
+    <div class="cal-summary">
+      <div class="stat"><div class="lbl">ימי מסחר</div><div class="val">${activeDays}</div></div>
+      <div class="stat"><div class="lbl">עסקאות</div><div class="val">${totalTrades}</div></div>
+      <div class="stat"><div class="lbl">Win Rate</div><div class="val ${monthWR>=50?'pos':'neg'}">${monthWR}%</div></div>
+      <div class="stat"><div class="lbl">Net P&L</div><div class="val ${totalClass}">${totalSign}$${totalAmt}</div></div>
+    </div>
+  `;
+}
+
+// 3) SETUP × SYMBOL — rows=playbooks with trades, cols=symbols with trades
+function renderHeatmapSetupSymbol(trades) {
+  const host = $('heatmapSetupSymbol');
+  if (!trades.length) {
+    host.innerHTML = `<div class="empty-hint">אין עסקאות סגורות.</div>`;
+    return;
+  }
+  const cells = {};   // key = `${setup}|${symbol}` → {pnl, count, wins, losses}
+  const setups = new Set(), symbols = new Set();
+  trades.forEach(t => {
+    const setup = t.playbook_name || 'ללא Setup';
+    const symbol = t.symbol || '—';
+    setups.add(setup); symbols.add(symbol);
+    const key = setup + '|' + symbol;
+    cells[key] = cells[key] || { pnl: 0, count: 0, wins: 0, losses: 0 };
+    cells[key].pnl += t.pnl_usd || 0;
+    cells[key].count++;
+    if (t.outcome === 'WIN') cells[key].wins++;
+    if (t.outcome === 'LOSS') cells[key].losses++;
+  });
+  const setupArr = Array.from(setups);
+  const symbolArr = Array.from(symbols);
+  const maxAbs = Math.max(0.01, ...Object.values(cells).map(c => Math.abs(c.pnl)));
+
+  let html = `<div class="hm-wrap"><div class="hm-grid"
+    style="grid-template-columns: 180px repeat(${symbolArr.length}, 1fr); gap: 3px;">`;
+  html += `<div class="hm-head"></div>`;
+  symbolArr.forEach(s => html += `<div class="hm-head" style="font-size:11px;">${s}</div>`);
+  setupArr.forEach(setup => {
+    html += `<div class="hm-row-lbl" style="justify-content:flex-end;padding-left:8px;font-size:11px;">${setup}</div>`;
+    symbolArr.forEach(symbol => {
+      const c = cells[setup + '|' + symbol];
+      if (!c) {
+        html += `<div class="hm-cell empty" style="height:36px;">·</div>`;
+      } else {
+        const bg = _hmColor(c.pnl, maxAbs);
+        const fg = _hmTextColor(c.pnl, maxAbs);
+        const shortPnl = Math.abs(c.pnl) >= 1000 ? (c.pnl/1000).toFixed(1)+'k' : Math.round(c.pnl);
+        html += `<div class="hm-cell" style="height:36px;background:${bg};color:${fg};flex-direction:column;line-height:1.1;">
+          <div style="font-weight:700;">${shortPnl}</div>
+          <div style="font-size:9px;opacity:0.75;">${c.count}x</div>
+          <div class="hm-tip">${setup} · ${symbol} · ${fmt$(c.pnl)} · ${c.wins}W ${c.losses}L</div>
+        </div>`;
+      }
+    });
+  });
+  html += `</div></div>`;
+  html += `<div class="helper" style="margin-top:8px;">סכום P&L ומספר עסקאות (${setupArr.length} setups × ${symbolArr.length} סימבולים). רחף לפרטים.</div>`;
+  host.innerHTML = html;
+}
+
+// ═══════════════════════════════ PLAYBOOK ═══════════════════════════════
+
+function renderPlaybook() {
+  $('playbookList').innerHTML = state.playbook.map((p, i) => `
+    <div class="playbook-card" style="display:flex;justify-content:space-between;align-items:start;gap:12px;">
+      <div style="flex:1;">
+        <div class="name">${p.name}</div>
+        <div class="criteria">${p.criteria}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:end;">
+        <div class="risk-tier">$${p.riskTier}</div>
+        <button class="btn ghost small" onclick="pbEdit(${i})">ערוך</button>
+        <button class="btn bad small" onclick="pbDel(${i})">מחק</button>
+      </div>
+    </div>`).join('');
+}
+function pbAdd() {
+  const name = prompt('שם ה-Setup:'); if (!name) return;
+  const criteria = prompt('קריטריון (מה מגדיר את ה-Setup):') || '';
+  const riskTier = parseInt(prompt('סיכון $ (100/120/150):') || '100');
+  state.playbook.push({ id: 'p_' + nowMs(), name, criteria, riskTier });
+  save(); renderPlaybook();
+}
+function pbEdit(i) {
+  const p = state.playbook[i];
+  const name = prompt('שם:', p.name); if (name === null) return;
+  const criteria = prompt('קריטריון:', p.criteria) || '';
+  const riskTier = parseInt(prompt('סיכון $:', p.riskTier) || '100');
+  state.playbook[i] = { ...p, name, criteria, riskTier };
+  save(); renderPlaybook();
+}
+function pbDel(i) {
+  if (!confirm('למחוק?')) return;
+  state.playbook.splice(i, 1); save(); renderPlaybook();
+}
+
+// ═══════════════════════════════ SETTINGS ═══════════════════════════════
+
+function renderSettings() {
+  const s = state.settings;
+  $('s_dailyCap').value = s.dailyCap;
+  $('s_maxTrades').value = s.maxTrades;
+  $('s_coolAfter').value = s.coolAfter;
+  $('s_coolMin').value = s.coolMin;
+  $('s_giveback').value = s.giveback;
+  $('s_sudsMax').value = s.sudsMax;
+}
+function settingsSave() {
+  state.settings = {
+    ...state.settings,
+    dailyCap: parseFloat($('s_dailyCap').value) || 200,
+    maxTrades: parseInt($('s_maxTrades').value) || 2,
+    coolAfter: parseInt($('s_coolAfter').value) || 2,
+    coolMin: parseInt($('s_coolMin').value) || 15,
+    giveback: parseFloat($('s_giveback').value) || 30,
+    sudsMax: parseInt($('s_sudsMax').value) || 6,
+  };
+  save(); renderAll();
+  alert('✓ נשמר');
+}
+function exportAll() {
+  const blob = new Blob([JSON.stringify({
+    trades: state.trades, playbook: state.playbook, settings: state.settings
+  }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `discipline-terminal-${todayKey()}.json`;
+  a.click();
+}
+function importAll(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.trades)   state.trades = data.trades;
+      if (data.playbook) state.playbook = data.playbook;
+      if (data.settings) state.settings = { ...state.settings, ...data.settings };
+      save(); renderAll();
+      alert('✓ שוחזר');
+    } catch (err) { alert('שגיאה בקריאת הקובץ.'); }
+  };
+  reader.readAsText(file);
+}
+function resetAll() {
+  localStorage.clear();
+  location.reload();
+}
+
+// ═══════════════════════════════ TABS + INIT ═══════════════════════════════
+
+function showTab(name) {
+  document.querySelectorAll('nav.tabs button').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('section.tab').forEach(s =>
+    s.classList.toggle('active', s.id === 'tab-' + name));
+  if (name === 'today') renderToday();
+  if (name === 'entry') renderEntry();
+  if (name === 'journal') renderJournal();
+  if (name === 'analytics') renderAnalytics();
+  if (name === 'playbook') renderPlaybook();
+  if (name === 'settings') renderSettings();
+}
+
+function renderAll() {
+  renderHeader();
+  const active = document.querySelector('nav.tabs button.active').dataset.tab;
+  showTab(active);
+}
+
+document.querySelectorAll('nav.tabs button').forEach(b =>
+  b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+document.addEventListener('input', e => {
+  if (['ent_stop_pts','ent_target_pts','ent_entry','ent_symbol','ent_direction'].includes(e.target.id))
+    renderPosCalc();
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'journalFilterRange') renderJournal();
+});
+
+// Live clock tick — refresh status + cooldown timer every second
+setInterval(() => {
+  if (document.querySelector('nav.tabs button.active').dataset.tab === 'today') renderToday();
+  renderHeader();
+}, 1000);
+
+// ═══════════════════════════════ WELCOME · OATH ═══════════════════════════════
+
+// 40 טיפים מקצועיים — נבחר לפי יום בשנה (יום 1 → טיפ 1, יום 41 → טיפ 1 שוב)
+// כל טיפ = כותרת + הסבר + מקור, מהכי-מוכרים בתעשיית המסחר
+const PRO_TIPS = [
+  // ── Mindset (Douglas, Steenbarger, Byeajee) ──────────────────────────
+  { c: '🧠 מיינדסט', t: 'התוצאה של עסקה בודדת = רעש. התוצאה של 20 עסקאות = אותה.',
+    b: 'אל תשפוט את הסטרטגיה שלך אחרי 3 עסקאות. תסתכל על מדגם של 20+ עסקאות כדי לראות אם היא עובדת.', s: 'מרק דגלס · Trading in the Zone' },
+  { c: '🧠 מיינדסט', t: 'כל עסקה עצמאית. אין קשר בין העסקה הקודמת לזאת.',
+    b: 'אחרי הפסד — הגישה הכי מסוכנת היא "אני חייב להחזיר". השוק לא חייב לך כלום.', s: 'מרק דגלס' },
+  { c: '🧠 מיינדסט', t: 'הכניסה הכי מסוכנת היא זו שאחרי הפסד.',
+    b: 'המוח עדיין בשוק הפסד. הרגש דוחף למעשה. תמיד תיקח 15 דק\' בין הפסד לעסקה הבאה.', s: 'מרק דגלס' },
+  { c: '🧠 מיינדסט', t: 'אתה לא מסחר במניות — אתה מסחר בעצמך.',
+    b: 'הסטרטגיה טובה. השאלה היא: האם *אתה* יכול לבצע אותה? כל הפער הוא פסיכולוגי.', s: 'ג\'ק שוואגר · Market Wizards' },
+  { c: '🧠 מיינדסט', t: 'רוב הסוחרים חושבים שהם רוצים כסף. הם רוצים דופמין.',
+    b: 'לפני עסקה — שאל: "אני נכנס כי יש setup, או כי משעמם לי?" רק הראשון בסדר.', s: 'אריק סטול' },
+  { c: '🧠 מיינדסט', t: 'הפער בין הידע לביצוע = פסיכולוגיה.',
+    b: 'אתה יודע את הכלל. אתה שובר אותו. זה לא בגלל בורות — זה בגלל רגש. הפתרון: מערכת שחוסמת אותך.', s: 'טרייידינג קומפוזור · Byeajee' },
+  { c: '🧠 מיינדסט', t: 'הפוקוס צריך להיות על התהליך, לא על התוצאה.',
+    b: 'ציון עצמי לפי: "האם עקבתי אחרי התוכנית?" — לא לפי "כמה הרווחתי". רווח מגיע כשעקבת בעקביות.', s: 'ואן תארפ' },
+  { c: '🧠 מיינדסט', t: 'ההצלחה במסחר = יכולת להסתדר עם ודאות נמוכה.',
+    b: 'לא כל עסקה תעבוד. אפילו הסטרטגיה הכי טובה תפסיד 40% מהזמן. תקבל את זה או תפרוש.', s: 'מרק דגלס' },
+
+  // ── Execution (Bellafiore, Krompass) ─────────────────────────────────
+  { c: '🎯 ביצוע', t: 'טרייד טוב ≠ טרייד מנצח. טרייד טוב = טרייד לפי הכלל.',
+    b: 'עסקה מנצחת עם החלטה גרועה = A על התוצאה, F על הביצוע. תדרג את עצמך על ההחלטה, לא על הכיס.', s: 'מייק בלפיורה · One Good Trade' },
+  { c: '🎯 ביצוע', t: 'לפני שאתה לוחץ Buy — כתוב את התוכנית ב-20 שניות.',
+    b: 'נכס, כיוון, כניסה, סטופ, יעד, R:R. אם זה לא נכנס ל-20 שניות — זה לא setup.', s: 'קים קרומפאס' },
+  { c: '🎯 ביצוע', t: 'לפני כל עסקה — סמן את שם ה-Setup מהרשימה.',
+    b: 'אם אין שם ברשימה שלך = זה לא setup, זה תחזית. תחזיות מפסידות כסף.', s: 'מייק בלפיורה' },
+  { c: '🎯 ביצוע', t: 'איכות > כמות. 2 עסקאות איכותיות עדיפות על 8 בינוניות.',
+    b: 'המקצוענים סוחרים פחות מרוב הסוחרים. הם מחכים ל-A-grade. תעשה כמוהם.', s: 'SMB Capital' },
+  { c: '🎯 ביצוע', t: 'המחיר לא חייב לחזור למקום שיצאת ממנו.',
+    b: 'יצאת עם רווח קטן? זה בסדר. השוק לא חייב לתת לך את השיא. הכי גרוע לצפות ב"מה יכולתי להרוויח".', s: 'בריט סטינברגר' },
+  { c: '🎯 ביצוע', t: 'רק סטאפים שאתה יכול להסביר לילד — קח.',
+    b: 'אם אתה לא יכול לומר בקצרה "אני נכנס כי X, Y, Z" — זה סימן שאתה לא רואה את זה בבירור.', s: 'מנטור SMB' },
+  { c: '🎯 ביצוע', t: 'המתן ל-3 retests על POI לפני כניסה.',
+    b: 'הראשון = רעש. השני = מעניין. השלישי = מוכן. סבלנות = דיוק.', s: 'סוחרי ICT מקצועיים' },
+  { c: '🎯 ביצוע', t: 'כל עסקה חדשה = הזדמנות חדשה. הישן לא רלוונטי.',
+    b: 'העסקה הקודמת הסתיימה. תוציא אותה מהראש. הבאה = 0-0 עדיין.', s: 'ואן תארפ' },
+
+  // ── Risk Management (Van Tharp, Kreil) ───────────────────────────────
+  { c: '💰 סיכון', t: 'לא סיכון קבוע = לא סטרטגיה קבועה.',
+    b: 'אם ב-3 עסקאות סיכנת $100/$150/$80 — אתה בעצם 3 טריידרים שונים. תבחר סכום קבוע ותעמוד בו.', s: 'ואן תארפ' },
+  { c: '💰 סיכון', t: 'סטופ יומי מקסימלי = 3× סיכון של עסקה בודדת.',
+    b: 'אחרי 3 הפסדים ברצף — כמעט תמיד סימן לדיסאלייגנמנט. עצור. תחזור מחר.', s: 'אנטון קרייל' },
+  { c: '💰 סיכון', t: 'הזמן להזיז סטופ למחיר טוב יותר = *אחרי* שהעסקה עובדת, לא לפני.',
+    b: 'הזזת סטופ להפסד גדול יותר = לא מנהל סיכון, אתה תופר את הכיס שלך.', s: 'מקצוענים בוול סטריט' },
+  { c: '💰 סיכון', t: 'R:R 1:2 מינימום. פחות מזה = הימור.',
+    b: 'עם 50% win-rate ו-1:2 = רווחי. עם 60% win-rate ו-1:1 = יוצא אחת. סיכון-סיכוי > דיוק.', s: 'מתמטיקת השוק' },
+  { c: '💰 סיכון', t: 'אם רק עסקה 1 אין לך יכולת לשאת את הסטופ = דלג.',
+    b: 'עצם הפחד לפני כניסה = הסטופ גדול מדי. הקטן חוזים או תעבור לסטאפ עם סטופ הדוק.', s: 'ניהול סיכון בסיסי' },
+  { c: '💰 סיכון', t: 'הרווח הכי גדול לא ממקסום עסקה, אלא ממניעת הפסדים.',
+    b: 'סוחר מקצועי מרוויח לא בגלל שהוא מוצא setups טובים יותר — אלא בגלל שהוא מפסיד פחות בגרועים.', s: 'פול טודור ג\'ונס' },
+  { c: '💰 סיכון', t: 'Giveback = כשנתת חזרה 30% מהשיא של היום = סוגר.',
+    b: 'ירידה מ-$200 רווח ל-$140 היא סימן שהמומנטום שלך נגמר. תעצור לפני שהופך לאדום.', s: 'SMB 30% Rule' },
+  { c: '💰 סיכון', t: 'סטופ מקסימלי ב-NQ = 25 נק\'. יותר מזה = דלג.',
+    b: 'אם setup דורש 30 נק\' סטופ בשביל להיות תקף — הוא לא מתאים לך בגודל של $100.', s: 'הסטרטגיה שלך' },
+
+  // ── Discipline (Byeajee, general) ────────────────────────────────────
+  { c: '🛡️ דיסציפלינה', t: 'הכלל שאתה שובר היום = ההפסד שלך מחר.',
+    b: 'כל פעם ששברת "כלל קטן" — זה מנרמל את השבירה של הכלל הבא. תישאר קפדני.', s: 'טרייידינג קומפוזור' },
+  { c: '🛡️ דיסציפלינה', t: 'הצלחה של יום מסחר = "עקבתי אחרי התוכנית", לא "הרווחתי".',
+    b: 'סוחר עקבי שהפסיד היום = סוחר מנצח. סוחר לא-עקבי שהרוויח היום = בעיה עתידית.', s: 'מייק בלפיורה' },
+  { c: '🛡️ דיסציפלינה', t: 'אם צריך לשכנע את עצמך להיכנס = אל תיכנס.',
+    b: 'עסקאות איכותיות "צועקות" אליך. כשאתה מנסה למצוא הצדקות — זה סימן.', s: 'סוחרי אליטה' },
+  { c: '🛡️ דיסציפלינה', t: 'ההבדל בין מקצוען לחובב = מה קורה אחרי הפסד.',
+    b: 'חובב = revenge trade. מקצוען = מנתח, אוכל, ישן, חוזר. הראש רגוע מנצח.', s: 'ד"ר בריט סטינברגר' },
+  { c: '🛡️ דיסציפלינה', t: 'אם ה-SUDS שלך ≥ 7 בבוקר = היום לא יום מסחר.',
+    b: 'מצב רגשי ירוד = כניסות רעות. אין בושה לוותר על יום. יש בושה לאבד כסף בגלל שסחרת כשלא היית מוכן.', s: 'סטינברגר · SUDS Scale' },
+  { c: '🛡️ דיסציפלינה', t: 'החלטה לסגור עסקה חייבת להיות פחות טעונה מהחלטה לפתוח אותה.',
+    b: 'תכתוב מראש: "אני יוצא ב-X או ב-Y". אם אתה מחליט תוך כדי = הרגש שולט.', s: 'מרק דגלס' },
+  { c: '🛡️ דיסציפלינה', t: 'המערכת חוסמת אותך = המערכת אוהבת אותך.',
+    b: 'Cooldown, iron rule, max trades — אלה לא עונשים. אלה החברים שלך בזמן שהראש שלך אויב.', s: 'עקרון Ulysses Contract' },
+  { c: '🛡️ דיסציפלינה', t: 'סוחר טוב אומר "לא" ל-90% מההזדמנויות.',
+    b: 'המחיר משתנה כל שנייה. יש 1000 setups פוטנציאליים ביום. תבחר את ה-3 הכי טובים ותוותר על כל השאר.', s: 'ג\'סי ליברמור' },
+
+  // ── Data/Reflection ─────────────────────────────────────────────────
+  { c: '📊 נתונים', t: 'ללא יומן = ללא למידה = ללא צמיחה.',
+    b: 'כל עסקה שלא נרשמה = הזדמנות שהחמצת ללמוד. תיעוד מדויק > מקצועיות.', s: 'Edgewonk' },
+  { c: '📊 נתונים', t: 'Van Tharp SQN מעל 2 = מערכת טובה. מעל 2.5 = מערכת elite.',
+    b: 'SQN מודד סטטיסטית את איכות המערכת שלך. חשב אחרי 20+ עסקאות. אם מתחת 1.6 — משהו שבור.', s: 'ואן תארפ · SQN' },
+  { c: '📊 נתונים', t: 'תבדוק את הביצועים שלך לפי שעה, לא רק סה"כ.',
+    b: 'לרוב הסוחרים יש שעת "רוצחת" שבה הם מפסידים 70%. תמצא אותה — ותפסיק לסחור בה.', s: 'בריט סטינברגר' },
+  { c: '📊 נתונים', t: 'הסקירה השבועית = הכלי הכי חשוב לצמיחה.',
+    b: 'שבת בבוקר, 30 דק\' — עבור על כל עסקה. תיצור patterns אמיתיים על עצמך. זה מה שמפריד תלמיד ממקצוען.', s: 'SMB · Weekly Review' },
+  { c: '📊 נתונים', t: 'התייג את הטעויות שלך. הן חוזרות.',
+    b: 'תגיות: revenge, chased, moved-stop, no-setup. אחרי חודש תראה שיש 1-2 טעויות שאתה עושה 80% מהזמן.', s: 'Edgewonk Mistake Tags' },
+  { c: '📊 נתונים', t: 'תשווה: ביצועים במצב רגוע (SUDS ≤3) מול מתוח (SUDS ≥6).',
+    b: 'ברוב הסוחרים — יש הבדל של פי 3 ברווח. הראש שלך יותר חשוב מהטריגר.', s: 'סטינברגר Trading Psychology 2.0' },
+  { c: '📊 נתונים', t: 'אם הסטרטגיה עובדת בסימולציה אבל לא בפועל = הבעיה בביצוע.',
+    b: 'אל תשנה סטרטגיה. תפצל את הבעיה: מה הבדל בין הסימולציה למה שאתה עושה בפועל? זה הפער הפסיכולוגי.', s: 'Sim-to-Live Bridge' },
+  { c: '📊 נתונים', t: 'הזמן הכי טוב לזהות רגש = מיד אחרי סגירת עסקה.',
+    b: 'תרשום מה הרגשת בכניסה ומה ביציאה. אחרי חודש = מיפוי מלא של הרגש שלך. זה משנה חיים.', s: 'ד"ר סטינברגר' },
+];
+
+const oathChecks = [false, false, false];
+let bootDone = false;
+
+function oathKey() { return 'dt_oath_' + todayKey(); }
+
+function shouldShowWelcome() {
+  // Always show on every refresh — user's rule: the oath must be re-committed
+  // each time the terminal loads, so the discipline stays present.
+  return true;
+}
+
+function typeBoot() {
+  const log = $('bootLog');
+  log.innerHTML = '';
+  // Yesterday's summary
+  const ytKey = new Date(Date.now() - 86400000).toISOString().slice(0,10);
+  const yTrades = state.trades.filter(t => t.date === ytKey && t.outcome && t.outcome !== 'OPEN');
+  const yPnl = yTrades.reduce((s,t) => s + (t.pnl_usd||0), 0);
+  const yWin = yTrades.filter(t => t.outcome === 'WIN').length;
+  const yLoss = yTrades.filter(t => t.outcome === 'LOSS').length;
+  const yDisc = yTrades.length > 0 ?
+    Math.round(yTrades.filter(t => t.followed_plan).length / yTrades.length * 100) : null;
+
+  const dow = ['ראשון','שני','שלישי','רביעי','חמישי','שישי','שבת'][(new Date().getDay()+1)%7];
+  const dateStr = new Date().toLocaleDateString('he-IL');
+  const lines = [
+    { c: 'hdr',  t: 'טרמינל דיסציפלינה · v1.0 ‹' },
+    { c: '',     t: 'סשן: יום ' + dow + ' · ' + dateStr + ' ‹' },
+    { c: '',     t: '‹' },
+    { c: '',     t: 'טוען פרופיל סוחר... ‹' },
+    { c: 'ok',   t: '   סוחר: נהוראי' },
+    { c: 'ok',   t: '   אסטרטגיה: SMC (ריינג\' אסיה + סטיות פיבו)' },
+    { c: '',     t: '‹' },
+    { c: '',     t: 'בדיקת מערכת: ‹' },
+    { c: 'ok',   t: '   ספר סטאפים נטען (' + state.playbook.length + ' סטאפים)' },
+    { c: 'ok',   t: '   סיכון יומי מקסימלי: $' + state.settings.dailyCap },
+    { c: 'ok',   t: '   מקסימום עסקאות: ' + state.settings.maxTrades },
+    { c: 'ok',   t: '   Cooldown: ' + state.settings.coolMin + ' דק\' אחרי ' + state.settings.coolAfter + ' הפסדים' },
+    { c: 'ok',   t: '   חלונות מסחר: 07:00-16:00 · 17:00-21:00' },
+    { c: 'ok',   t: '   חיבור לבוט: מחובר' },
+    { c: '',     t: '‹' },
+  ];
+  if (yTrades.length > 0) {
+    lines.push({ c: 'stat', t: 'אתמול: ' + yTrades.length + ' עסקאות · ' + yWin + ' זכיות · ' + yLoss + ' הפסדים · ' + (yPnl>=0?'+':'') + '$' + yPnl.toFixed(0) + ' ‹' });
+    if (yDisc !== null) lines.push({ c: 'stat', t: 'דיסציפלינה: ' + yDisc + '%' + (yDisc === 100 ? ' ✓' : '') + ' ‹' });
+  } else {
+    lines.push({ c: '', t: 'אין עסקאות מאתמול. ‹' });
+  }
+  lines.push({ c: '', t: '‹' });
+  lines.push({ c: 'warn', t: 'חובה שבועה לפני כניסה לטרמינל. ‹' });
+
+  let i = 0;
+  const emit = () => {
+    if (i >= lines.length) {
+      log.innerHTML += '<span class="cursor"></span>';
+      bootDone = true;
+      setTimeout(() => {
+        $('oathSection').classList.add('show');
+        // Daily pro tip — deterministic by day-of-year (same day = same tip)
+        const now = new Date();
+        const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+        const tip = PRO_TIPS[dayOfYear % PRO_TIPS.length];
+        $('quoteLine').innerHTML = `
+          <div style="text-align:right;direction:rtl;padding:14px 16px;
+                      background:rgba(255,180,84,0.06);border:1px solid rgba(255,180,84,0.25);
+                      border-radius:8px;">
+            <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:3px;
+                        color:#FFB454;margin-bottom:8px;">${tip.c} · טיפ היום</div>
+            <div style="font-family:'Assistant',sans-serif;color:#E4E7EB;font-size:15px;
+                        font-weight:600;line-height:1.4;margin-bottom:8px;">
+              "${tip.t}"
+            </div>
+            <div style="font-family:'Assistant',sans-serif;color:#A0A6B4;font-size:13px;
+                        line-height:1.6;">${tip.b}</div>
+            <div style="font-family:'Assistant',sans-serif;color:#5B6274;font-size:11px;
+                        margin-top:10px;font-style:italic;">— ${tip.s}</div>
+          </div>
+        `;
+      }, 400);
+      return;
+    }
+    const l = lines[i++];
+    const div = document.createElement('div');
+    div.className = 'line ' + l.c;
+    div.textContent = l.t;
+    log.appendChild(div);
+    setTimeout(emit, 90 + Math.random() * 100);
+  };
+  emit();
+}
+
+function oathToggle(idx) {
+  if (!bootDone) return;
+  oathChecks[idx] = !oathChecks[idx];
+  const el = document.querySelector('[data-oath="'+idx+'"]');
+  el.classList.toggle('checked', oathChecks[idx]);
+  const allChecked = oathChecks.every(x => x);
+  $('oathEnter').classList.toggle('ready', allChecked);
+  $('oathEnter').textContent = allChecked ? '◂ הכנס לטרמינל' : '◂ סמן את כל השבועות';
+}
+
+function enterTerminal() {
+  if (!oathChecks.every(x => x)) return;
+  LS.set(oathKey(), { at: new Date().toISOString(), checks: oathChecks });
+  $('welcome').classList.add('fading');
+  setTimeout(() => $('welcome').classList.remove('show','fading'), 800);
+}
+
+function maybeShowWelcome() {
+  if (!shouldShowWelcome()) return;
+  $('welcome').classList.add('show');
+  setTimeout(typeBoot, 300);
+}
+
+function showOathAgain() {
+  // Reset today's oath so it re-appears
+  LS.del(oathKey());
+  oathChecks[0] = oathChecks[1] = oathChecks[2] = false;
+  document.querySelectorAll('.oath-item').forEach(el => el.classList.remove('checked'));
+  $('oathEnter').classList.remove('ready');
+  $('oathEnter').textContent = '◂ סמן את כל השבועות';
+  $('oathSection').classList.remove('show');
+  bootDone = false;
+  $('welcome').classList.remove('fading');
+  $('welcome').classList.add('show');
+  setTimeout(typeBoot, 300);
+}
+
+// First load — welcome MUST run first so any downstream exception in
+// renderAll doesn't hide the oath screen.
+try { maybeShowWelcome(); } catch (e) { console.error('welcome failed', e); }
+try { renderAll(); }         catch (e) { console.error('renderAll failed', e); }
+try { syncAutoTrades(); }    catch (e) { console.error('syncAutoTrades failed', e); }
+</script>
