@@ -1569,7 +1569,7 @@ function renderDisciplineModule() {
   const dash = circ - (circ * todayScore.total / 100);
 
   host.innerHTML = `
-    <div style="display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:12px;">
+    <div style="display:grid;grid-template-columns:1fr 1.6fr;gap:12px;">
       <!-- Clean Sheet -->
       <div style="background:linear-gradient(135deg,rgba(0,212,170,0.06),rgba(10,10,10,0));border:1.5px solid ${cs.streak>0?'var(--profit)':'var(--border)'};padding:16px 18px;text-align:center;">
         <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--text-muted);">CLEAN SHEET · ימים נקיים</div>
@@ -1610,21 +1610,6 @@ function renderDisciplineModule() {
         </div>
       </div>
 
-      <!-- Cards 30 Days -->
-      <div style="background:var(--bg-card);border:1px solid ${red30>=2?'var(--loss)':'var(--border)'};padding:16px 18px;">
-        <div style="font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--text-muted);">🟨🟥 CARDS · 30 ימים אחרונים</div>
-        <div style="display:flex;justify-content:space-around;margin:14px 0;text-align:center;">
-          <div><div style="font-family:var(--mono);font-size:30px;font-weight:700;color:var(--warn);">${yellow30}</div><div style="font-size:10px;color:var(--text-muted);">צהוב</div></div>
-          <div><div style="font-family:var(--mono);font-size:30px;font-weight:700;color:var(--loss);">${red30}</div><div style="font-size:10px;color:var(--text-muted);">אדום</div></div>
-          <div><div style="font-family:var(--mono);font-size:30px;font-weight:700;color:var(--profit);">${cleanDays30}</div><div style="font-size:10px;color:var(--text-muted);">נקי</div></div>
-        </div>
-        <div style="font-size:10px;color:${red30>=2?'var(--loss)':'var(--text-muted)'};text-align:center;padding-top:10px;border-top:1px solid var(--border);">
-          ${red30>=3 ? '🚫 חרגת מהגבול · נעילת יום פעילה' : red30>=2 ? `⚠️ עוד ${3-red30} אדום = נעילת יום` : `מגבלה: 3 אדומים ב-30 יום`}
-        </div>
-        ${cards30.length ? `<div style="margin-top:10px;max-height:110px;overflow-y:auto;font-size:10px;">
-          ${cards30.slice(0,8).map(c => `<div style="display:flex;gap:6px;padding:4px 0;border-bottom:1px dotted var(--border);"><span style="color:${c.kind==='red'?'var(--loss)':'var(--warn)'};">${c.kind==='red'?'🟥':'🟨'}</span><span style="color:var(--text-muted);font-family:var(--mono);">${c.dateKey.slice(5)}</span><span style="flex:1;">${c.rule}</span></div>`).join('')}
-        </div>` : '<div style="text-align:center;font-size:10px;color:var(--profit);padding:6px 0;">✓ אין הפרות ב-30 הימים האחרונים</div>'}
-      </div>
     </div>
   `;
 }
