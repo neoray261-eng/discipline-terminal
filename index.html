@@ -699,11 +699,27 @@ section { margin-bottom: 40px; padding-top: 10px; }
           <span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span>
         </div>
 
-        <!-- Equity curve track -->
-        <div style="position:relative;width:100%;height:160px;background:var(--bg-base);border:1px solid var(--border);overflow:hidden;" id="flightTrack">
-          <svg id="flightCurve" viewBox="0 0 1000 160" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;"></svg>
+        <!-- Equity curve + candle track -->
+        <div style="position:relative;width:100%;height:240px;background:linear-gradient(180deg,#0A0A0A 0%,#0E0E0E 50%,#0A0A0A 100%);border:1px solid var(--border);overflow:hidden;" id="flightTrack">
+          <svg id="flightCurve" viewBox="0 0 1000 240" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;">
+            <defs>
+              <linearGradient id="flightEqFill" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stop-color="#FF8C00" stop-opacity="0.35"/>
+                <stop offset="100%" stop-color="#FF8C00" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="flightEqFillNeg" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0%" stop-color="#FF4757" stop-opacity="0"/>
+                <stop offset="100%" stop-color="#FF4757" stop-opacity="0.3"/>
+              </linearGradient>
+              <filter id="flightGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="2.5" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+          </svg>
           <div id="flightEvents" style="position:absolute;inset:0;pointer-events:none;"></div>
-          <div id="flightPlayhead" style="position:absolute;top:0;bottom:0;width:2px;background:var(--accent);box-shadow:0 0 12px var(--accent);right:0%;pointer-events:none;"></div>
+          <div id="flightPlayhead" style="position:absolute;top:0;bottom:0;width:2px;background:var(--accent);box-shadow:0 0 14px var(--accent),0 0 28px rgba(255,140,0,0.4);right:0%;pointer-events:none;z-index:5;"></div>
+          <div id="flightPlayheadReadout" style="position:absolute;top:6px;right:0%;transform:translateX(50%);background:var(--accent);color:#000;font-family:var(--mono);font-weight:700;font-size:10px;padding:2px 6px;z-index:6;pointer-events:none;">—</div>
         </div>
 
         <!-- Scrub bar -->
@@ -2592,35 +2608,93 @@ function flightRender() {
     ? `<span style="color:${totalPnl>=0?'var(--profit)':'var(--loss)'};">${fmt$(totalPnl)}</span> · ${total} עסקאות · ${wins}W/${losses}L · ${FLIGHT.events.length} אירועים`
     : `<span style="color:var(--text-muted);">אין עסקאות ביום זה · ${FLIGHT.events.length} אירועים בלבד</span>`;
 
-  // Equity curve SVG
+  // ===== Split chart: top = equity curve (170px), bottom = P&L candles (60px), gap = 10px =====
   const svg = $('flightCurve');
+  const W = 1000, H = 240;
+  const EQ_H = 170;         // equity area height
+  const CANDLE_TOP = 180;   // where candles start
+  const CANDLE_H = 60;      // candle area height
   const { min, max } = _flightEquityExtent();
-  const W = 1000, H = 160;
-  const y = v => H - ((v - min) / (max - min)) * H;
-  const x = ts => ((ts - FLIGHT.dayStartMs) / (FLIGHT.dayEndMs - FLIGHT.dayStartMs)) * W;
-  // Build path (step function)
-  let pathD = `M 0 ${y(0)}`;
-  FLIGHT.equityPath.forEach((p, i) => {
-    if (i === 0) pathD += ` L ${x(p.ts)} ${y(p.cum)}`;
-    else {
-      pathD += ` L ${x(p.ts)} ${y(FLIGHT.equityPath[i-1].cum)}`;
-      pathD += ` L ${x(p.ts)} ${y(p.cum)}`;
+  // RTL-correct x: later timestamps on the LEFT, earlier on the RIGHT — matches the Hebrew time labels
+  const daySpan = FLIGHT.dayEndMs - FLIGHT.dayStartMs;
+  const x = ts => W - ((ts - FLIGHT.dayStartMs) / daySpan) * W;
+  const y = v => EQ_H - ((v - min) / (max - min)) * EQ_H;
+
+  // Build equity step path (visit points in RTL-visual order: later ts first → left side)
+  const eq = FLIGHT.equityPath;
+  let pathD = '', fillD = '';
+  if (eq.length) {
+    pathD = `M ${x(eq[0].ts)} ${y(eq[0].cum)}`;
+    for (let i = 1; i < eq.length; i++) {
+      pathD += ` L ${x(eq[i].ts)} ${y(eq[i-1].cum)} L ${x(eq[i].ts)} ${y(eq[i].cum)}`;
     }
-  });
-  const fillD = pathD + ` L ${W} ${H} L 0 ${H} Z`;
-  // Zero line
+    fillD = pathD + ` L ${x(eq[eq.length-1].ts)} ${EQ_H} L ${x(eq[0].ts)} ${EQ_H} Z`;
+  }
   const zeroY = y(0);
-  // Trade dots
+  const finalPnlEnd = eq.length ? eq[eq.length-1].cum : 0;
+  const fillGrad = finalPnlEnd >= 0 ? 'url(#flightEqFill)' : 'url(#flightEqFillNeg)';
+  const lineColor = finalPnlEnd >= 0 ? '#FF8C00' : '#FF4757';
+
+  // Hour gridlines (every 3 hours)
+  let gridLines = '';
+  for (let h = 6; h <= 21; h += 3) {
+    const ts = FLIGHT.dayStartMs + (h - 6) * 3600 * 1000;
+    const gx = x(ts);
+    gridLines += `<line x1="${gx}" y1="0" x2="${gx}" y2="${EQ_H}" stroke="#1F1F1F" stroke-width="1"/>`;
+  }
+
+  // Trade dots on equity curve
   const dots = FLIGHT.trades.map(t => {
     const cx = x(t.ts), cy = y(_flightInterpEquity(t.ts));
     const color = t.outcome === 'WIN' ? '#00D4AA' : t.outcome === 'LOSS' ? '#FF4757' : '#F59E0B';
-    return `<circle cx="${cx}" cy="${cy}" r="5" fill="${color}" stroke="#0A0A0A" stroke-width="2"/>`;
+    return `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${color}" stroke="#0A0A0A" stroke-width="2" filter="url(#flightGlow)"/>`;
   }).join('');
+
+  // P&L candles — one per trade, height proportional to |pnl|, color = W/L
+  const maxAbsPnl = Math.max(1, ...FLIGHT.trades.map(t => Math.abs(t.pnl_usd || 0)));
+  const candleMid = CANDLE_TOP + CANDLE_H/2;
+  const candleW = Math.max(6, Math.min(28, W / Math.max(10, FLIGHT.trades.length * 3)));
+  const candles = FLIGHT.trades.map(t => {
+    const cx = x(t.ts);
+    const pnl = t.pnl_usd || 0;
+    const h = Math.max(2, Math.abs(pnl) / maxAbsPnl * (CANDLE_H/2 - 2));
+    const yTop = pnl >= 0 ? candleMid - h : candleMid;
+    const color = pnl > 0 ? '#00D4AA' : pnl < 0 ? '#FF4757' : '#F59E0B';
+    return `
+      <rect x="${cx - candleW/2}" y="${yTop}" width="${candleW}" height="${h}" fill="${color}" opacity="0.85"/>
+      <line x1="${cx}" y1="${candleMid}" x2="${cx}" y2="${pnl >= 0 ? yTop - 4 : yTop + h + 4}" stroke="${color}" stroke-width="1" opacity="0.5"/>
+    `;
+  }).join('');
+
   svg.innerHTML = `
+    <defs>
+      <linearGradient id="flightEqFill" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.35"/>
+        <stop offset="100%" stop-color="${lineColor}" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="flightEqFillNeg" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0%" stop-color="#FF4757" stop-opacity="0"/>
+        <stop offset="100%" stop-color="#FF4757" stop-opacity="0.3"/>
+      </linearGradient>
+      <filter id="flightGlow" x="-20%" y="-20%" width="140%" height="140%">
+        <feGaussianBlur stdDeviation="2.5" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <!-- Grid -->
+    ${gridLines}
+    <!-- Zero line -->
     <line x1="0" y1="${zeroY}" x2="${W}" y2="${zeroY}" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="4,4"/>
-    <path d="${fillD}" fill="rgba(255,140,0,0.08)"/>
-    <path d="${pathD}" fill="none" stroke="#FF8C00" stroke-width="2"/>
+    <!-- Equity fill + line -->
+    ${eq.length ? `<path d="${fillD}" fill="${fillGrad}"/>` : ''}
+    ${eq.length ? `<path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="2.2" stroke-linejoin="round" filter="url(#flightGlow)"/>` : ''}
     ${dots}
+    <!-- Candle separator -->
+    <line x1="0" y1="${CANDLE_TOP - 4}" x2="${W}" y2="${CANDLE_TOP - 4}" stroke="#1A1A1A" stroke-width="1"/>
+    <line x1="0" y1="${candleMid}" x2="${W}" y2="${candleMid}" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="2,3"/>
+    <text x="8" y="${CANDLE_TOP + 10}" font-family="var(--mono)" font-size="9" fill="#6B7280">P&L/TRADE</text>
+    <!-- Candles -->
+    ${candles}
   `;
 
   // Event markers
@@ -2651,6 +2725,8 @@ function flightUpdateCursor() {
   $('flightScrubPlayed').style.width = pctRight + '%';
   $('flightScrubHandle').style.right = pctRight + '%';
   const nowTs = _flightTsAtCursor();
+  const readoutEl = $('flightPlayheadReadout');
+  if (readoutEl) { readoutEl.textContent = il_hhmm(nowTs); readoutEl.style.right = pctRight + '%'; }
   $('flightKpiTime').textContent = il_hhmm(nowTs);
   const cum = _flightInterpEquity(nowTs);
   const kpi = $('flightKpiPnl');
