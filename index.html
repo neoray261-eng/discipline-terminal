@@ -639,16 +639,26 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <section class="tab-section" data-tab="news">
       <div class="section-header">
         <div class="section-title">חדשות כלכליות · ForexFactory</div>
-        <div style="display:flex;gap:6px;" id="newsFilters">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;" id="newsFilters">
           <button class="btn" data-newsfilter="today">היום</button>
           <button class="btn active" data-newsfilter="week">השבוע</button>
-          <button class="btn" data-newsfilter="high">חשיבות גבוהה</button>
+          <button class="btn" data-newsfilter="critical">🔴 קריטי</button>
+          <button class="btn" data-newsfilter="high">🟠 גבוה+קריטי</button>
           <button class="btn" data-newsfilter="usd">דולר בלבד</button>
         </div>
       </div>
 
       <!-- Notification permission panel -->
       <div id="newsNotifPanel" style="padding:12px 14px; background:var(--bg-card); border:1px solid var(--border); margin-bottom:12px;"></div>
+
+      <!-- Tier legend -->
+      <div style="display:flex; gap:14px; flex-wrap:wrap; padding:10px 14px; background:var(--bg-card); border:1px solid var(--border); margin-bottom:12px; font-family:var(--mono); font-size:11px; align-items:center;">
+        <span style="color:var(--text-muted); font-weight:600;">דרגות סיכון (למסחר MNQ/נאסד״ק):</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#FF4757;vertical-align:middle;margin-left:4px;"></span>🔴 קריטי · NFP · CPI · FOMC · פאוול → נעילת כניסה</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#F59E0B;vertical-align:middle;margin-left:4px;"></span>🟠 גבוה · PPI · Retail · ISM · Claims → תזוזה חדה</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#06B6D4;vertical-align:middle;margin-left:4px;"></span>🟡 בינוני · דיור · סחר → ללא השפעה דרמטית</span>
+        <span><span style="display:inline-block;width:10px;height:10px;background:#6B7280;vertical-align:middle;margin-left:4px;"></span>⚪ נמוך · אירועי חוץ לא-דולריים</span>
+      </div>
 
       <!-- Active blackout banner -->
       <div id="newsBlackoutBanner" style="display:none; padding:14px; background:rgba(255,71,87,0.12); border:1px solid var(--loss); margin-bottom:12px; text-align:center; font-weight:600; color:var(--loss);">
@@ -2377,13 +2387,71 @@ const NEWS_TITLES_HE = {
 
 function translateNewsTitle(title) {
   if (NEWS_TITLES_HE[title]) return NEWS_TITLES_HE[title];
-  // Partial match attempt - check if starts with known title
   for (const [en, he] of Object.entries(NEWS_TITLES_HE)) {
     if (title.startsWith(en)) return he + title.slice(en.length);
   }
-  return title; // fallback to English if unknown
+  return title;
 }
 function translateCountry(code) { return COUNTRY_HE[code] || code; }
+
+// ==== Risk tiers for MNQ/NASDAQ trader ====
+// 1=Critical (stop trading), 2=High (be careful), 3=Medium (watch), 4=Low (ignore)
+const RISK_TIERS = {
+  // Tier 1 - CRITICAL
+  'Non-Farm Payrolls': 1, 'FOMC Press Conference': 1, 'FOMC Statement': 1,
+  'FOMC Meeting Minutes': 1, 'Federal Funds Rate': 1,
+  'Fed Chair Powell Speaks': 1, 'Fed Chair Speaks': 1,
+  'CPI m/m': 1, 'Core CPI m/m': 1, 'CPI y/y': 1,
+  'Unemployment Rate': 1, 'Core PCE Price Index m/m': 1,
+  'Core PCE Price Index y/y': 1,
+  // Tier 2 - HIGH
+  'ADP Non-Farm Employment Change': 2, 'PPI m/m': 2, 'Core PPI m/m': 2,
+  'Retail Sales m/m': 2, 'Core Retail Sales m/m': 2,
+  'ISM Manufacturing PMI': 2, 'ISM Services PMI': 2,
+  'JOLTS Job Openings': 2, 'Advance GDP q/q': 2, 'Prelim GDP q/q': 2,
+  'Final GDP q/q': 2, 'Unemployment Claims': 2, 'Initial Jobless Claims': 2,
+  'UoM Consumer Sentiment': 2, 'Prelim UoM Consumer Sentiment': 2,
+  'Revised UoM Consumer Sentiment': 2, 'Consumer Confidence': 2,
+  'Average Hourly Earnings m/m': 2, 'Employment Change': 2,
+  'FOMC Member Speaks': 2, 'Beige Book': 2, 'Flash Manufacturing PMI': 2,
+  'Flash Services PMI': 2, 'Manufacturing PMI': 2, 'Services PMI': 2,
+  // Tier 3 - MEDIUM
+  'Durable Goods Orders m/m': 3, 'Core Durable Goods Orders m/m': 3,
+  'Industrial Production m/m': 3, 'New Home Sales': 3,
+  'Existing Home Sales': 3, 'Building Permits': 3, 'Housing Starts': 3,
+  'Pending Home Sales m/m': 3, 'Factory Orders m/m': 3,
+  'Trade Balance': 3, 'Current Account': 3, 'Personal Spending m/m': 3,
+  'Personal Income m/m': 3, 'Final Manufacturing PMI': 3,
+  'Final Services PMI': 3, 'Chicago PMI': 3,
+  'Philly Fed Manufacturing Index': 3, 'Empire State Manufacturing Index': 3,
+  'Capacity Utilization Rate': 3, 'Crude Oil Inventories': 3,
+  // Non-US central banks that can spill over
+  'ECB Press Conference': 3, 'ECB Monetary Policy Statement': 3,
+  'ECB President Lagarde Speaks': 3, 'Main Refinancing Rate': 3,
+  'BOE Monetary Policy Report': 3, 'BOE Gov Bailey Speaks': 3,
+  'BOC Rate Statement': 3, 'BOC Press Conference': 3,
+  'Monetary Policy Statement': 3, 'Monetary Policy Meeting Minutes': 3,
+  'Cash Rate': 3, 'RBA Rate Statement': 3, 'Overnight Rate': 3,
+};
+function getRiskTier(event) {
+  if (RISK_TIERS[event.title]) return RISK_TIERS[event.title];
+  // partial match
+  for (const [en, tier] of Object.entries(RISK_TIERS)) {
+    if (event.title.startsWith(en)) return tier;
+  }
+  // Non-USD events without explicit tier → Low
+  if (event.country !== 'USD') return 4;
+  // Unknown USD events: use ForexFactory impact as guide
+  if (event.impact === 'High') return 2;
+  if (event.impact === 'Medium') return 3;
+  return 4;
+}
+const TIER_META = {
+  1: { label: 'קריטי', icon: '🔴', color: '#FF4757', bg: 'rgba(255,71,87,0.18)', border: 'var(--loss)' },
+  2: { label: 'גבוה',  icon: '🟠', color: '#F59E0B', bg: 'rgba(245,158,11,0.15)', border: 'var(--warn)' },
+  3: { label: 'בינוני', icon: '🟡', color: '#06B6D4', bg: 'rgba(6,182,212,0.10)', border: 'var(--info)' },
+  4: { label: 'נמוך',  icon: '⚪', color: '#6B7280', bg: 'transparent',            border: 'var(--border)' },
+};
 
 // ===== DESKTOP NOTIFICATIONS =====
 function getNotifState() {
@@ -2394,7 +2462,7 @@ async function requestNotifPermission() {
   if (!('Notification' in window)) { alert('הדפדפן שלך לא תומך בהתראות'); return; }
   const perm = await Notification.requestPermission();
   if (perm === 'granted') {
-    new Notification('✅ התראות הופעלו', { body: 'תקבל התרעה 15, 5, ו-1 דקות לפני כל אירוע חדשות בחשיבות גבוהה' });
+    new Notification('✅ התראות הופעלו', { body: '🔴 קריטי: 15/5/1 דק\' לפני  ·  🟠 גבוה: 5 דק\' לפני' });
   }
   renderNewsNotifPanel();
 }
@@ -2405,11 +2473,11 @@ function renderNewsNotifPanel() {
   if (state === 'unsupported') {
     panel.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">הדפדפן לא תומך בהתראות</div>';
   } else if (state === 'granted') {
-    panel.innerHTML = '<div style="color:var(--profit); font-size:12px;">🔔 התראות פעילות · תקבל התרעה 15/5/1 דק\' לפני כל אירוע חשיבות גבוהה</div>';
+    panel.innerHTML = '<div style="color:var(--profit); font-size:12px;">🔔 התראות פעילות · 🔴 קריטי: 15/5/1 דק\' לפני  ·  🟠 גבוה: 5 דק\' לפני</div>';
   } else if (state === 'denied') {
     panel.innerHTML = '<div style="color:var(--loss); font-size:12px;">🔕 התראות חסומות · להפעיל מחדש גש להגדרות הדפדפן ← פרטיות ← התראות</div>';
   } else {
-    panel.innerHTML = '<button class="btn" style="background:var(--accent); color:#000; border:none;" onclick="requestNotifPermission()">🔔 הפעל התראות למחשב</button> <span style="color:var(--text-muted); font-size:12px; margin-right:10px;">תקבל התרעה 15, 5, ו-1 דקות לפני כל אירוע חשוב</span>';
+    panel.innerHTML = '<button class="btn" style="background:var(--accent); color:#000; border:none;" onclick="requestNotifPermission()">🔔 הפעל התראות למחשב</button> <span style="color:var(--text-muted); font-size:12px; margin-right:10px;">התראות חכמות לפי דרגת סיכון · קריטי = 15/5/1 דק\', גבוה = 5 דק\'</span>';
   }
 }
 
@@ -2434,33 +2502,38 @@ function checkNewsNotifications() {
   if (getNotifState() !== 'granted') return;
   if (!_newsData.length) return;
   const now = Date.now();
-  const thresholds = [15, 5, 1]; // minutes before
+  const ICON = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" fill="%230A0A0A" stroke="%23FF8C00" stroke-width="2"/><rect x="6" y="20" width="4" height="6" fill="%23FF8C00"/><rect x="14" y="14" width="4" height="12" fill="%23FF8C00"/><rect x="22" y="7" width="4" height="19" fill="%23FF8C00"/></svg>';
   _newsData.forEach(e => {
-    if (e.impact !== 'High') return;
+    const tier = getRiskTier(e);
+    if (tier > 2) return; // notify only on Tier 1 (critical) + Tier 2 (high)
     const t = new Date(e.date).getTime();
     const minsAway = (t - now) / 60000;
+    // Tier 1 → 15/5/1 min alerts; Tier 2 → 5 min only
+    const thresholds = tier === 1 ? [15, 5, 1] : [5];
+    const tm = TIER_META[tier];
     for (const th of thresholds) {
       if (minsAway > th - 0.5 && minsAway < th + 0.5) {
         const key = `_notif_${e.title}_${t}_${th}`;
         if (sessionStorage.getItem(key)) continue;
         try {
-          new Notification(`🚨 ${translateNewsTitle(e.title)}`, {
-            body: `${translateCountry(e.country)} · בעוד ${th} ${th === 1 ? 'דקה' : 'דק\''}${e.forecast ? '  ·  תחזית: ' + e.forecast : ''}`,
-            icon: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" fill="%230A0A0A" stroke="%23FF8C00" stroke-width="2"/><rect x="6" y="20" width="4" height="6" fill="%23FF8C00"/><rect x="14" y="14" width="4" height="12" fill="%23FF8C00"/><rect x="22" y="7" width="4" height="19" fill="%23FF8C00"/></svg>',
+          new Notification(`${tm.icon} ${translateNewsTitle(e.title)}`, {
+            body: `${tm.label} · ${translateCountry(e.country)} · בעוד ${th} ${th === 1 ? 'דקה' : 'דק\''}${e.forecast ? '  ·  תחזית: ' + e.forecast : ''}`,
+            icon: ICON,
             tag: key,
-            requireInteraction: th === 1,
+            requireInteraction: tier === 1 && th === 1,
           });
           sessionStorage.setItem(key, '1');
         } catch(err) { console.warn('notif failed', err); }
       }
     }
-    // Event just started (blackout starts)
-    if (minsAway > -0.5 && minsAway < 0.5) {
+    // Blackout start - only for Tier 1 (critical) USD events
+    if (tier === 1 && e.country === 'USD' && minsAway > -0.5 && minsAway < 0.5) {
       const key = `_notif_start_${e.title}_${t}`;
       if (!sessionStorage.getItem(key)) {
         try {
           new Notification(`🚫 ${translateNewsTitle(e.title)} · פעיל כעת`, {
-            body: `${translateCountry(e.country)} · נעילת כניסה פעילה ל-5 דקות`,
+            body: `קריטי · ${translateCountry(e.country)} · נעילת כניסה פעילה ל-5 דקות`,
+            icon: ICON,
             tag: key,
             requireInteraction: true,
           });
@@ -2490,8 +2563,10 @@ async function loadNewsData() {
 function updateNewsBlackout() {
   const now = Date.now();
   const WINDOW_MS = 5 * 60 * 1000;
+  // Blackout triggers ONLY on Tier 1 (קריטי) USD events — NFP, CPI, FOMC, Powell, PPI, Core PCE, Jobless Claims
   const active = _newsData.find(e => {
-    if (e.impact !== 'High' || e.country !== 'USD') return false;
+    if (e.country !== 'USD') return false;
+    if (getRiskTier(e) !== 1) return false;
     const t = new Date(e.date).getTime();
     return now >= t - WINDOW_MS && now <= t + WINDOW_MS;
   });
@@ -2500,7 +2575,7 @@ function updateNewsBlackout() {
   if (active) {
     const until = new Date(new Date(active.date).getTime() + WINDOW_MS);
     banner.style.display = 'block';
-    banner.innerHTML = `🚫 נעילת חדשות פעילה · <strong>${translateNewsTitle(active.title)}</strong> · הכניסה לעסקה נעולה עד ${until.toTimeString().slice(0,5)}`;
+    banner.innerHTML = `🚫 נעילת חדשות קריטית · <strong>${translateNewsTitle(active.title)}</strong> · הכניסה לעסקה נעולה עד ${until.toTimeString().slice(0,5)}`;
     badge.style.display = 'inline-block';
     badge.textContent = '!';
     _newsBlackoutUntil = until.getTime();
@@ -2518,13 +2593,15 @@ function renderNewsTab() {
   let filtered = _newsData.slice();
   if (_newsFilter === 'today') {
     filtered = filtered.filter(e => { const t = new Date(e.date).getTime(); return t >= todayStart && t < todayEnd; });
+  } else if (_newsFilter === 'critical') {
+    filtered = filtered.filter(e => getRiskTier(e) === 1);
   } else if (_newsFilter === 'high') {
-    filtered = filtered.filter(e => e.impact === 'High');
+    filtered = filtered.filter(e => getRiskTier(e) <= 2);
   } else if (_newsFilter === 'usd') {
     filtered = filtered.filter(e => e.country === 'USD');
   }
   filtered.sort((a,b) => new Date(a.date) - new Date(b.date));
-  const rangeLabels = { today:'היום', week:'השבוע', high:'חשיבות גבוהה בלבד', usd:'דולר בלבד' };
+  const rangeLabels = { today:'היום', week:'השבוע', critical:'קריטי בלבד', high:'גבוה+קריטי', usd:'דולר בלבד' };
   $('newsRangeInfo').textContent = `${rangeLabels[_newsFilter]} · ${filtered.length} אירועים`;
   $('newsLastSync').textContent = `עודכן: ${new Date(_newsLastFetch).toTimeString().slice(0,5)}`;
 
@@ -2535,8 +2612,9 @@ function renderNewsTab() {
     const t = new Date(next.date).getTime();
     const mins = Math.round((t - now) / 60000);
     const when = mins < 60 ? `בעוד ${mins} דק'` : mins < 1440 ? `בעוד ${Math.round(mins/60)} שעות` : `בעוד ${Math.round(mins/1440)} ימים`;
-    const impactColor = next.impact === 'High' ? 'var(--loss)' : next.impact === 'Medium' ? 'var(--warn)' : 'var(--text-muted)';
-    $('newsNextEvent').innerHTML = `<div class="card-title"><span>האירוע הבא</span><span style="font-family:var(--mono); font-size:11px; color:${impactColor};">${IMPACT_HE[next.impact] || next.impact}</span></div>
+    const nextTier = getRiskTier(next);
+    const ntm = TIER_META[nextTier];
+    $('newsNextEvent').innerHTML = `<div class="card-title"><span>האירוע הבא</span><span style="font-family:var(--mono); font-size:11px; padding:3px 8px; background:${ntm.bg}; color:${ntm.color}; border:1px solid ${ntm.color}; font-weight:700;">${ntm.icon} ${ntm.label}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div>
           <div style="font-size:16px;font-weight:600;margin-bottom:4px;">${translateNewsTitle(next.title)}</div>
@@ -2561,14 +2639,16 @@ function renderNewsTab() {
     const t = d.getTime();
     const isPast = t < now;
     const isActive = Math.abs(t - now) < 5*60*1000;
-    const impactColor = e.impact === 'High' ? 'var(--loss)' : e.impact === 'Medium' ? 'var(--warn)' : 'var(--text-muted)';
-    const bg = isActive ? 'background:rgba(255,71,87,0.08);' : '';
+    const tier = getRiskTier(e);
+    const tm = TIER_META[tier];
+    const bg = isActive ? 'background:rgba(255,71,87,0.08);' : (tier === 1 ? `background:${tm.bg};` : '');
     return `<div style="display:flex;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);align-items:center;${bg}${isPast?'opacity:0.5;':''}">
       <div style="font-family:var(--mono); color:var(--text-muted); min-width:50px; font-size:12px;">${d.toTimeString().slice(0,5)}</div>
       <div style="font-family:var(--mono); font-size:10px; min-width:38px; text-align:center; padding:2px 6px; background:var(--bg-base);">${d.toLocaleDateString('he-IL',{weekday:'short'})}</div>
       <div style="font-family:var(--mono); font-size:10px; min-width:50px; text-align:center; padding:2px 6px; background:var(--bg-base);">${translateCountry(e.country)}</div>
-      <div style="width:8px; height:24px; background:${impactColor};"></div>
+      <div style="width:8px; height:24px; background:${tm.color};" title="${tm.label}"></div>
       <div style="flex:1;">${isActive?'<strong>':''}${translateNewsTitle(e.title)}${isActive?' · פעיל כעת</strong>':''}</div>
+      <div style="font-family:var(--mono); font-size:10px; min-width:70px; text-align:center; padding:3px 8px; background:${tm.bg}; color:${tm.color}; border:1px solid ${tm.color}; font-weight:700;">${tm.icon} ${tm.label}</div>
       <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left; min-width:180px;">${e.forecast ? `תחזית: ${e.forecast} · קודם: ${e.previous||'—'}` : (e.previous ? `קודם: ${e.previous}` : '—')}</div>
     </div>`;
   }).join('');
