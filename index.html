@@ -647,6 +647,9 @@ section { margin-bottom: 40px; padding-top: 10px; }
         </div>
       </div>
 
+      <!-- Notification permission panel -->
+      <div id="newsNotifPanel" style="padding:12px 14px; background:var(--bg-card); border:1px solid var(--border); margin-bottom:12px;"></div>
+
       <!-- Active blackout banner -->
       <div id="newsBlackoutBanner" style="display:none; padding:14px; background:rgba(255,71,87,0.12); border:1px solid var(--loss); margin-bottom:12px; text-align:center; font-weight:600; color:var(--loss);">
         🚫 נעילת חדשות פעילה
@@ -2255,6 +2258,202 @@ let _newsData = [];
 let _newsLastFetch = 0;
 let _newsBlackoutUntil = 0;
 
+// ==== Hebrew translations ====
+const COUNTRY_HE = {
+  'USD':'דולר','EUR':'יורו','GBP':'פאונד','JPY':'ין','AUD':'אוסט\'',
+  'CAD':'קנדי','CHF':'פרנק','NZD':'ניו-זיל\'','CNY':'יואן','KRW':'וון',
+  'HKD':'הונג-קונג','SGD':'סינגפור','MXN':'פזו','INR':'רופי','BRL':'ריאל',
+  'ZAR':'ראנד','TRY':'לירה','ILS':'שקל','RUB':'רובל'
+};
+const IMPACT_HE = { 'High':'חשיבות גבוהה', 'Medium':'בינונית', 'Low':'נמוכה' };
+const NEWS_TITLES_HE = {
+  // Fed / Central banks
+  'Non-Farm Payrolls':'דוח התעסוקה החודשי (NFP)',
+  'Federal Funds Rate':'ריבית הפד',
+  'FOMC Statement':'הצהרת הפד',
+  'FOMC Press Conference':'מסיבת עיתונאים של הפד',
+  'FOMC Meeting Minutes':'פרוטוקול ישיבת הפד',
+  'FOMC Member Speaks':'נאום חבר ועדת השוק הפתוח',
+  'Fed Chair Powell Speaks':'נאום פאוול יו"ר הפד',
+  'Fed Chair Speaks':'נאום יו"ר הפד',
+  'Beige Book':'ספר בז\' של הפד',
+  'Treasury Currency Report':'דוח מטבעות משרד האוצר',
+  // Inflation
+  'CPI m/m':'אינפלציה חודשית','CPI y/y':'אינפלציה שנתית',
+  'Core CPI m/m':'אינפלציית ליבה חודשית','Core CPI y/y':'אינפלציית ליבה שנתית',
+  'PPI m/m':'מדד מחירי יצרן','Core PPI m/m':'מחירי יצרן ליבה',
+  'BOJ Core CPI y/y':'אינפלציית ליבה (בנק יפן)',
+  // Employment
+  'Unemployment Rate':'שיעור אבטלה',
+  'Unemployment Claims':'תביעות אבטלה שבועיות',
+  'Initial Jobless Claims':'תביעות אבטלה חדשות',
+  'Continuing Jobless Claims':'תביעות אבטלה נמשכות',
+  'ADP Non-Farm Employment Change':'שינוי בתעסוקה (ADP)',
+  'JOLTS Job Openings':'משרות פנויות (JOLTS)',
+  'Average Hourly Earnings m/m':'שכר שעתי ממוצע',
+  'Employment Change':'שינוי בתעסוקה',
+  // GDP & Growth
+  'GDP m/m':'תמ"ג חודשי','GDP q/q':'תמ"ג רבעוני',
+  'Advance GDP q/q':'תמ"ג רבעוני ראשוני',
+  'Final GDP q/q':'תמ"ג רבעוני סופי',
+  'Prelim GDP q/q':'תמ"ג רבעוני מקדים',
+  'GDP Price Index q/q':'מדד מחירי תמ"ג',
+  // PMI / Business
+  'ISM Manufacturing PMI':'PMI תעשייה (ISM)',
+  'ISM Services PMI':'PMI שירותים (ISM)',
+  'Manufacturing PMI':'PMI תעשייה',
+  'Services PMI':'PMI שירותים',
+  'Final Manufacturing PMI':'PMI תעשייה סופי',
+  'Final Services PMI':'PMI שירותים סופי',
+  'Flash Manufacturing PMI':'PMI תעשייה ראשוני',
+  'Flash Services PMI':'PMI שירותים ראשוני',
+  'Chicago PMI':'PMI שיקגו',
+  'Philly Fed Manufacturing Index':'מדד תעשייה פילדלפיה',
+  'Empire State Manufacturing Index':'מדד תעשייה אמפייר',
+  'Factory Orders m/m':'הזמנות מפעלים',
+  'Industrial Production m/m':'ייצור תעשייתי',
+  'Capacity Utilization Rate':'שיעור ניצולת',
+  // Consumer
+  'Consumer Confidence':'אמון הצרכן',
+  'Consumer Sentiment':'סנטימנט צרכנים',
+  'UoM Consumer Sentiment':'סנטימנט מישיגן',
+  'Prelim UoM Consumer Sentiment':'סנטימנט מישיגן ראשוני',
+  'Revised UoM Consumer Sentiment':'סנטימנט מישיגן מעודכן',
+  'UoM Inflation Expectations':'ציפיות אינפלציה מישיגן',
+  'Retail Sales m/m':'מכירות קמעונאיות',
+  'Core Retail Sales m/m':'מכירות קמעונאיות ליבה',
+  'Credit Card Spending y/y':'הוצאות כרטיסי אשראי',
+  'Personal Spending m/m':'הוצאה פרטית',
+  'Personal Income m/m':'הכנסה פרטית',
+  // Housing
+  'Building Permits':'היתרי בנייה',
+  'Housing Starts':'התחלות בנייה',
+  'New Home Sales':'מכירות בתים חדשים',
+  'Existing Home Sales':'מכירות בתים קיימים',
+  'Pending Home Sales m/m':'מכירות בתים ממתינות',
+  'HPI m/m':'מדד מחירי דיור',
+  // Trade & Current Account
+  'Trade Balance':'מאזן סחר',
+  'Current Account':'מאזן שוטף',
+  'Goods Trade Balance':'מאזן סחר סחורות',
+  // Durable Goods
+  'Durable Goods Orders m/m':'הזמנות מוצרים בני-קיימא',
+  'Core Durable Goods Orders m/m':'הזמנות מוצרים בני-קיימא ליבה',
+  // Credit & Loans
+  'Private Sector Credit m/m':'אשראי מגזר פרטי',
+  '1-y Loan Prime Rate':'ריבית הלוואה שנתית (סין)',
+  '5-y Loan Prime Rate':'ריבית הלוואה 5 שנים (סין)',
+  'Loan Officer Survey':'סקר קציני אשראי',
+  // Energy
+  'Crude Oil Inventories':'מלאי נפט גולמי',
+  'Natural Gas Storage':'מלאי גז טבעי',
+  'API Weekly Statistical Bulletin':'דוח API שבועי',
+  'OPEC Meetings':'ישיבת אופ"ק',
+  // Central banks (international)
+  'BOC Rate Statement':'הצהרת ריבית הבנק של קנדה',
+  'BOC Press Conference':'מסיבת עיתונאים BOC',
+  'BOE Monetary Policy Report':'דוח מדיניות הבנק של אנגליה',
+  'BOE Gov Bailey Speaks':'נאום מושל הבנק של אנגליה',
+  'ECB Press Conference':'מסיבת עיתונאים ECB',
+  'ECB Monetary Policy Statement':'הצהרת מדיניות ECB',
+  'ECB President Lagarde Speaks':'נאום לגארד נשיאת ECB',
+  'Main Refinancing Rate':'ריבית מרכזית ECB',
+  'Monetary Policy Statement':'הצהרת מדיניות מוניטרית',
+  'Monetary Policy Meeting Minutes':'פרוטוקול מדיניות מוניטרית',
+  'Cash Rate':'ריבית הבסיס',
+  'RBA Rate Statement':'הצהרת ריבית RBA',
+  'Overnight Rate':'ריבית לילה',
+  // Germany / UK
+  'German Buba Monthly Report':'דוח הבנק המרכזי הגרמני',
+  'German Ifo Business Climate':'מדד אקלים עסקי גרמניה (Ifo)',
+  'German ZEW Economic Sentiment':'סנטימנט כלכלי גרמניה (ZEW)',
+  'ZEW Economic Sentiment':'סנטימנט כלכלי אירופה (ZEW)',
+  'CBI Realized Sales':'מכירות ממומשות (CBI)',
+  'CBI Industrial Order Expectations':'ציפיות הזמנות תעשייה (CBI)',
+  // Misc
+  'Bank Holiday':'חג בנקים',
+  'Daylight Saving Time Shift':'שעון קיץ/חורף',
+};
+
+function translateNewsTitle(title) {
+  if (NEWS_TITLES_HE[title]) return NEWS_TITLES_HE[title];
+  // Partial match attempt - check if starts with known title
+  for (const [en, he] of Object.entries(NEWS_TITLES_HE)) {
+    if (title.startsWith(en)) return he + title.slice(en.length);
+  }
+  return title; // fallback to English if unknown
+}
+function translateCountry(code) { return COUNTRY_HE[code] || code; }
+
+// ===== DESKTOP NOTIFICATIONS =====
+function getNotifState() {
+  if (!('Notification' in window)) return 'unsupported';
+  return Notification.permission; // 'default' | 'granted' | 'denied'
+}
+async function requestNotifPermission() {
+  if (!('Notification' in window)) { alert('הדפדפן שלך לא תומך בהתראות'); return; }
+  const perm = await Notification.requestPermission();
+  if (perm === 'granted') {
+    new Notification('✅ התראות הופעלו', { body: 'תקבל התרעה 15, 5, ו-1 דקות לפני כל אירוע חדשות בחשיבות גבוהה' });
+  }
+  renderNewsNotifPanel();
+}
+function renderNewsNotifPanel() {
+  const panel = $('newsNotifPanel');
+  if (!panel) return;
+  const state = getNotifState();
+  if (state === 'unsupported') {
+    panel.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">הדפדפן לא תומך בהתראות</div>';
+  } else if (state === 'granted') {
+    panel.innerHTML = '<div style="color:var(--profit); font-size:12px;">🔔 התראות פעילות · תקבל התרעה 15/5/1 דק\' לפני כל אירוע High Impact</div>';
+  } else if (state === 'denied') {
+    panel.innerHTML = '<div style="color:var(--loss); font-size:12px;">🔕 התראות חסומות · להפעיל מחדש גש להגדרות הדפדפן ← פרטיות ← התראות</div>';
+  } else {
+    panel.innerHTML = '<button class="btn" style="background:var(--accent); color:#000; border:none;" onclick="requestNotifPermission()">🔔 הפעל התראות למחשב</button> <span style="color:var(--text-muted); font-size:12px; margin-right:10px;">תקבל התרעה 15, 5, ו-1 דקות לפני כל אירוע חשוב</span>';
+  }
+}
+function checkNewsNotifications() {
+  if (getNotifState() !== 'granted') return;
+  if (!_newsData.length) return;
+  const now = Date.now();
+  const thresholds = [15, 5, 1]; // minutes before
+  _newsData.forEach(e => {
+    if (e.impact !== 'High') return;
+    const t = new Date(e.date).getTime();
+    const minsAway = (t - now) / 60000;
+    for (const th of thresholds) {
+      if (minsAway > th - 0.5 && minsAway < th + 0.5) {
+        const key = `_notif_${e.title}_${t}_${th}`;
+        if (sessionStorage.getItem(key)) continue;
+        try {
+          new Notification(`🚨 ${translateNewsTitle(e.title)}`, {
+            body: `${translateCountry(e.country)} · בעוד ${th} ${th === 1 ? 'דקה' : 'דק\''}${e.forecast ? '  ·  תחזית: ' + e.forecast : ''}`,
+            icon: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" fill="%230A0A0A" stroke="%23FF8C00" stroke-width="2"/><rect x="6" y="20" width="4" height="6" fill="%23FF8C00"/><rect x="14" y="14" width="4" height="12" fill="%23FF8C00"/><rect x="22" y="7" width="4" height="19" fill="%23FF8C00"/></svg>',
+            tag: key,
+            requireInteraction: th === 1,
+          });
+          sessionStorage.setItem(key, '1');
+        } catch(err) { console.warn('notif failed', err); }
+      }
+    }
+    // Event just started (blackout starts)
+    if (minsAway > -0.5 && minsAway < 0.5) {
+      const key = `_notif_start_${e.title}_${t}`;
+      if (!sessionStorage.getItem(key)) {
+        try {
+          new Notification(`🚫 ${translateNewsTitle(e.title)} · פעיל כעת`, {
+            body: `${translateCountry(e.country)} · נעילת כניסה פעילה ל-5 דקות`,
+            tag: key,
+            requireInteraction: true,
+          });
+          sessionStorage.setItem(key, '1');
+        } catch(err) {}
+      }
+    }
+  });
+}
+setInterval(checkNewsNotifications, 30000);
+
 async function loadNewsData() {
   try {
     const r = await fetch(NEWS_URL + '?ts=' + Math.floor(Date.now()/60000));
@@ -2263,8 +2462,10 @@ async function loadNewsData() {
     _newsLastFetch = Date.now();
     renderNewsTab();
     updateNewsBlackout();
+    renderNewsNotifPanel();
+    checkNewsNotifications();
   } catch (e) {
-    $('newsList').innerHTML = `<div class="empty" style="text-align:center;padding:30px;color:var(--loss);">נכשל לטעון חדשות: ${e.message}<br><small style="color:var(--text-muted);">אם זה CORS block - הדפדפן חוסם את הגישה הישירה ל-ForexFactory</small></div>`;
+    $('newsList').innerHTML = `<div class="empty" style="text-align:center;padding:30px;color:var(--loss);">נכשל לטעון חדשות: ${e.message}</div>`;
   }
 }
 
@@ -2281,7 +2482,7 @@ function updateNewsBlackout() {
   if (active) {
     const until = new Date(new Date(active.date).getTime() + WINDOW_MS);
     banner.style.display = 'block';
-    banner.innerHTML = `🚫 נעילת חדשות פעילה · <strong>${active.title}</strong> · הכניסה לעסקה נעולה עד ${until.toTimeString().slice(0,5)}`;
+    banner.innerHTML = `🚫 נעילת חדשות פעילה · <strong>${translateNewsTitle(active.title)}</strong> · הכניסה לעסקה נעולה עד ${until.toTimeString().slice(0,5)}`;
     badge.style.display = 'inline-block';
     badge.textContent = '!';
     _newsBlackoutUntil = until.getTime();
@@ -2317,12 +2518,11 @@ function renderNewsTab() {
     const mins = Math.round((t - now) / 60000);
     const when = mins < 60 ? `בעוד ${mins} דק'` : mins < 1440 ? `בעוד ${Math.round(mins/60)} שעות` : `בעוד ${Math.round(mins/1440)} ימים`;
     const impactColor = next.impact === 'High' ? 'var(--loss)' : next.impact === 'Medium' ? 'var(--warn)' : 'var(--text-muted)';
-    const impactHe = { 'High':'חשיבות גבוהה', 'Medium':'חשיבות בינונית', 'Low':'חשיבות נמוכה' }[next.impact] || next.impact;
-    $('newsNextEvent').innerHTML = `<div class="card-title"><span>האירוע הבא</span><span style="font-family:var(--mono); font-size:11px; color:${impactColor};">${impactHe}</span></div>
+    $('newsNextEvent').innerHTML = `<div class="card-title"><span>האירוע הבא</span><span style="font-family:var(--mono); font-size:11px; color:${impactColor};">${IMPACT_HE[next.impact] || next.impact}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div>
-          <div style="font-size:16px;font-weight:600;margin-bottom:4px;">${next.title}</div>
-          <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${next.country} · ${new Date(next.date).toLocaleString('he-IL',{weekday:'long', hour:'2-digit', minute:'2-digit'})}</div>
+          <div style="font-size:16px;font-weight:600;margin-bottom:4px;">${translateNewsTitle(next.title)}</div>
+          <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${translateCountry(next.country)} · ${new Date(next.date).toLocaleString('he-IL',{weekday:'long', hour:'2-digit', minute:'2-digit'})}</div>
         </div>
         <div style="text-align:left;">
           <div style="font-family:var(--mono); font-size:22px; font-weight:700; color:var(--accent);">${when}</div>
@@ -2348,9 +2548,9 @@ function renderNewsTab() {
     return `<div style="display:flex;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);align-items:center;${bg}${isPast?'opacity:0.5;':''}">
       <div style="font-family:var(--mono); color:var(--text-muted); min-width:50px; font-size:12px;">${d.toTimeString().slice(0,5)}</div>
       <div style="font-family:var(--mono); font-size:10px; min-width:38px; text-align:center; padding:2px 6px; background:var(--bg-base);">${d.toLocaleDateString('he-IL',{weekday:'short'})}</div>
-      <div style="font-family:var(--mono); font-size:10px; min-width:40px; text-align:center; padding:2px 6px; background:var(--bg-base);">${e.country}</div>
+      <div style="font-family:var(--mono); font-size:10px; min-width:50px; text-align:center; padding:2px 6px; background:var(--bg-base);">${translateCountry(e.country)}</div>
       <div style="width:8px; height:24px; background:${impactColor};"></div>
-      <div style="flex:1;">${isActive?'<strong>':''}${e.title}${isActive?' · פעיל כעת</strong>':''}</div>
+      <div style="flex:1;">${isActive?'<strong>':''}${translateNewsTitle(e.title)}${isActive?' · פעיל כעת</strong>':''}</div>
       <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left; min-width:180px;">${e.forecast ? `תחזית: ${e.forecast} · קודם: ${e.previous||'—'}` : (e.previous ? `קודם: ${e.previous}` : '—')}</div>
     </div>`;
   }).join('');
