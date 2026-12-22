@@ -387,14 +387,15 @@ body {
     </div>
   </div>
   <div class="intro">
-    זה מראה את 17 הפיצ'רים החדשים שהסוכנים זיהו. <strong>כל סקשן למטה הוא איך זה יראה בעיניים בטרמינל האמיתי</strong>.
+    זה מראה את 20 הפיצ'רים החדשים. <strong>כל סקשן למטה הוא איך זה יראה בעיניים בטרמינל האמיתי</strong>.
     עבור על הכל, החליט מה אתה אוהב, ותגיד לי מה לבנות ראשון.
   </div>
   <div class="badge-row">
-    <div class="badge">★ 3 SIGNATURE MOVES</div>
+    <div class="badge">★ 4 SIGNATURE MOVES</div>
     <div class="badge">💎 5 DISCIPLINE CORE</div>
     <div class="badge">📊 5 PRO VIZ</div>
     <div class="badge">🤖 4 INTELLIGENCE</div>
+    <div class="badge">🎯 2 KILLER</div>
   </div>
 </div>
 
@@ -1276,6 +1277,200 @@ body {
   </div>
 </div>
 
+<!-- ============ 19. YEAR CALENDAR HEATMAP ============ -->
+<div class="section">
+  <div class="section-number">19</div>
+  <div class="section-tag signature">★ SIGNATURE</div>
+  <h2>📅 Year Calendar Heatmap - לוח שנה GitHub-style</h2>
+  <div class="desc">כל יום של השנה כקוביה. צבע = P&L היום (ירוק=רווח, אדום=הפסד, אפור=לא סחרת). hover מראה פרטים. רואה את כל 2026 בעין אחת. ליד זה - חודש בפירוט.</div>
+
+  <div style="margin-bottom: 20px;">
+    <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px; margin-bottom:10px;">YEAR VIEW · 2026 · 52 שבועות × 7 ימים</div>
+    <div style="display: flex; gap: 20px; align-items: flex-start;">
+      <div style="display: grid; grid-template-rows: repeat(7, 14px); gap: 3px; font-family: var(--mono); font-size: 9px; color: var(--text-muted); align-items: center; padding-top: 18px;">
+        <div>א'</div><div>ב'</div><div>ג'</div><div>ד'</div><div>ה'</div><div>ו'</div><div>ש'</div>
+      </div>
+      <div style="flex: 1;">
+        <div id="monthLabels" style="display: grid; grid-template-columns: repeat(52, 1fr); font-family: var(--mono); font-size: 9px; color: var(--text-muted); margin-bottom: 4px;"></div>
+        <div id="yearGrid" style="display: grid; grid-template-columns: repeat(52, 1fr); grid-template-rows: repeat(7, 14px); gap: 3px;"></div>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 12px; margin-top: 16px; font-family: var(--mono); font-size: 11px; color: var(--text-muted);">
+      <span>פחות</span>
+      <div style="width:14px; height:14px; background:#1a1a1a;"></div>
+      <div style="width:14px; height:14px; background:rgba(0,212,170,0.25);"></div>
+      <div style="width:14px; height:14px; background:rgba(0,212,170,0.55);"></div>
+      <div style="width:14px; height:14px; background:rgba(0,212,170,0.85);"></div>
+      <div style="width:14px; height:14px; background:#00D4AA;"></div>
+      <span>יותר ($)</span>
+      <span style="margin-right: 20px;">|</span>
+      <div style="width:14px; height:14px; background:rgba(255,71,87,0.4);"></div>
+      <div style="width:14px; height:14px; background:rgba(255,71,87,0.8);"></div>
+      <span>ימי הפסד</span>
+    </div>
+  </div>
+
+  <div class="grid-3" style="margin-top: 24px;">
+    <div class="card">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:1px;">YTD</div>
+      <div style="font-family:var(--mono); font-size:28px; font-weight:700; color:var(--profit); margin-top:6px;">+$18,420</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary); margin-top:4px;">187 ימי מסחר · 62% ירוקים</div>
+    </div>
+    <div class="card">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:1px;">BEST DAY · 2026</div>
+      <div style="font-family:var(--mono); font-size:28px; font-weight:700; color:var(--profit); margin-top:6px;">+$640</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary); margin-top:4px;">14.03 · יום ה' · 4 עסקאות</div>
+    </div>
+    <div class="card">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:1px;">WORST DAY · 2026</div>
+      <div style="font-family:var(--mono); font-size:28px; font-weight:700; color:var(--loss); margin-top:6px;">-$480</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary); margin-top:4px;">22.07 · יום ד' · 5 עסקאות · 🟥</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 20px;">
+    <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px; margin-bottom:10px;">MONTH VIEW · דצמבר 2026</div>
+    <div style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; font-family: var(--mono); font-size: 10px; color: var(--text-muted); text-align: center;">
+      <div>א'</div><div>ב'</div><div>ג'</div><div>ד'</div><div>ה'</div><div>ו'</div><div>ש'</div>
+    </div>
+    <div id="monthGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 6px;"></div>
+  </div>
+</div>
+
+<!-- ============ 20. COPY TRADER PRO ============ -->
+<div class="section">
+  <div class="section-number">20</div>
+  <div class="section-tag killer">🎯 KILLER</div>
+  <h2>🔁 Copy Trader Pro - מעתיק עסקאות משודרג</h2>
+  <div class="desc">המעתיק הנוכחי עובד - אבל הוא "רשימה". הגרסה החדשה נותנת: סטטיסטיקות הצלחת העתקה, גרף latency (כמה מילישניות עברו בין המקור להעתקה), התראות פער גודל, יומן עם פילטרים, מצב auto-reconcile אם משהו נכשל.</div>
+
+  <!-- Status bar -->
+  <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 16px; background:rgba(0,212,170,0.08); border:1px solid var(--profit); margin-bottom: 16px;">
+    <div style="display:flex; gap:16px; align-items:center;">
+      <div style="width:12px; height:12px; background:var(--profit); border-radius:50%; animation: pulse 2s infinite;"></div>
+      <div><strong>מצב פעיל · LIVE</strong> <span style="color:var(--text-muted); font-family:var(--mono); font-size:11px; margin-right:12px;">או Dry Run בבחירה</span></div>
+    </div>
+    <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">אחרון: 16:36:45 · לפני 4 דק'</div>
+  </div>
+
+  <!-- Accounts -->
+  <div class="grid-2" style="margin-bottom: 16px;">
+    <div style="padding:16px; background:var(--bg-elevated); border:1px solid var(--accent);">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--accent); letter-spacing:2px; margin-bottom:8px;">★ מקור · SOURCE</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">LFE05085914250007 · Lucid Customer</div>
+      <div style="font-family:var(--mono); font-size:28px; font-weight:700; margin-top:8px;">$49,092.20</div>
+      <div style="display:flex; gap:12px; margin-top:10px; font-family:var(--mono); font-size:11px;">
+        <span>עסקאות היום: <strong>0</strong></span>
+        <span>ברוטו: <span class="profit">+$0</span></span>
+      </div>
+    </div>
+    <div style="padding:16px; background:var(--bg-elevated); border:1px solid var(--funded);">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--funded); letter-spacing:2px; margin-bottom:8px;">▶ יעד · TARGET</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">LFF02585914250001 · Lucid Customer</div>
+      <div style="font-family:var(--mono); font-size:28px; font-weight:700; margin-top:8px;">$24,907.00</div>
+      <div style="display:flex; gap:12px; margin-top:10px; font-family:var(--mono); font-size:11px;">
+        <span>עסקאות היום: <strong>12</strong></span>
+        <span>ברוטו: <span class="profit">+$21</span></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats row (NEW) -->
+  <div class="grid-4" style="margin-bottom: 16px;">
+    <div class="kpi-pro">
+      <div class="label">COPY SUCCESS · 30D</div>
+      <div class="value profit">98.4%</div>
+      <div class="delta profit">184/187 הצליחו</div>
+    </div>
+    <div class="kpi-pro">
+      <div class="label">AVG LATENCY</div>
+      <div class="value">142ms</div>
+      <div class="delta profit">p95: 285ms</div>
+    </div>
+    <div class="kpi-pro">
+      <div class="label">SIZE MISMATCH</div>
+      <div class="value warn">3</div>
+      <div class="delta warn">30D · בודקים</div>
+    </div>
+    <div class="kpi-pro">
+      <div class="label">FAILED COPIES</div>
+      <div class="value loss">3</div>
+      <div class="delta loss">צריך reconcile ידני</div>
+    </div>
+  </div>
+
+  <!-- Latency chart -->
+  <div class="card" style="margin-bottom: 16px;">
+    <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px; margin-bottom:10px;">COPY LATENCY · 24H</div>
+    <svg viewBox="0 0 600 80" preserveAspectRatio="none" style="width:100%; height:60px;">
+      <path d="M 0 60 L 50 58 L 100 55 L 150 62 L 200 45 L 250 40 L 300 50 L 350 35 L 400 48 L 450 42 L 500 38 L 550 45 L 600 40"
+            stroke="#FF8C00" stroke-width="2" fill="none"/>
+      <path d="M 0 60 L 50 58 L 100 55 L 150 62 L 200 45 L 250 40 L 300 50 L 350 35 L 400 48 L 450 42 L 500 38 L 550 45 L 600 40 L 600 80 L 0 80 Z"
+            fill="rgba(255,140,0,0.1)"/>
+      <line x1="0" y1="20" x2="600" y2="20" stroke="#FF4757" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+      <text x="8" y="16" font-family="JetBrains Mono" font-size="9" fill="#FF4757">500ms threshold</text>
+    </svg>
+  </div>
+
+  <!-- Enhanced decision journal -->
+  <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); letter-spacing:2px; margin-bottom:10px; display:flex; justify-content:space-between;">
+    <span>יומן החלטות · DECISIONS LOG</span>
+    <span style="display:flex; gap:8px;">
+      <span style="padding:2px 8px; border:1px solid var(--accent); color:var(--accent); cursor:pointer;">הכל</span>
+      <span style="padding:2px 8px; border:1px solid var(--border); color:var(--text-muted); cursor:pointer;">הצליחו</span>
+      <span style="padding:2px 8px; border:1px solid var(--border); color:var(--text-muted); cursor:pointer;">נכשלו</span>
+    </span>
+  </div>
+  <div style="display:flex; flex-direction:column; gap:8px;">
+    <div style="padding: 12px 14px; background:var(--bg-elevated); border-right: 4px solid var(--profit); border: 1px solid var(--border); display: grid; grid-template-columns: 70px 90px 1fr 1fr 80px; gap: 12px; align-items: center;">
+      <div style="font-family:var(--mono); font-size:12px;">16:36:45</div>
+      <div><span style="color:var(--loss); font-weight:600;">מכירה</span> · 1 חוזה</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">contract 4706770 · net: 1→0</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--profit);">✓ הועתק ל: LFE05085...</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left;">128ms</div>
+    </div>
+    <div style="padding: 12px 14px; background:var(--bg-elevated); border-right: 4px solid var(--profit); border: 1px solid var(--border); display: grid; grid-template-columns: 70px 90px 1fr 1fr 80px; gap: 12px; align-items: center;">
+      <div style="font-family:var(--mono); font-size:12px;">16:36:00</div>
+      <div><span style="color:var(--profit); font-weight:600;">קניה</span> · 1 חוזה</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">contract 4706770 · net: 0→1</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--profit);">✓ הועתק ל: LFE05085...</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left;">142ms</div>
+    </div>
+    <div style="padding: 12px 14px; background:var(--bg-elevated); border-right: 4px solid var(--warn); border: 1px solid var(--border); display: grid; grid-template-columns: 70px 90px 1fr 1fr 80px; gap: 12px; align-items: center;">
+      <div style="font-family:var(--mono); font-size:12px;">14:13:10</div>
+      <div><span style="color:var(--loss); font-weight:600;">מכירה</span> · 1 חוזה</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">contract 4706770 · net: 1→0</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--warn);">⚠ העתק כן, פער גודל: -1</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left;">410ms</div>
+    </div>
+    <div style="padding: 12px 14px; background:var(--bg-elevated); border-right: 4px solid var(--loss); border: 1px solid var(--border); display: grid; grid-template-columns: 70px 90px 1fr 1fr 80px; gap: 12px; align-items: center;">
+      <div style="font-family:var(--mono); font-size:12px;">11:59:03</div>
+      <div><span style="color:var(--loss); font-weight:600;">מכירה</span> · 1 חוזה</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">contract 4706770 · net: 1→0</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--loss);">✗ נכשל - API timeout</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--loss); text-align:left;">RETRY</div>
+    </div>
+  </div>
+
+  <!-- Smart alerts panel -->
+  <div style="margin-top: 20px; padding: 14px; background: rgba(245,158,11,0.08); border: 1px solid var(--warn);">
+    <div style="font-family:var(--mono); font-size:10px; color:var(--warn); letter-spacing:2px; margin-bottom:8px;">⚠️ SMART ALERTS</div>
+    <div style="font-size:13px; line-height:1.7;">
+      · <strong>פער גודל בחשבון היעד</strong> - 12 עסקאות היום מול 0 במקור. יש עסקה ידנית שלא הועתקה?<br>
+      · <strong>latency עולה</strong> - ממוצע 24h: 142ms vs 7d: 98ms. בדוק חיבור<br>
+      · <strong>reconcile נדרש</strong> - עסקה 11:59 נכשלה. תסגור ידנית או לחץ RETRY
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div style="display: flex; gap: 10px; margin-top: 16px;">
+    <button style="padding: 10px 20px; background: var(--profit); color: #000; border: none; font-weight: 700; cursor: pointer;">▶ Live Mode</button>
+    <button style="padding: 10px 20px; background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border); cursor: pointer;">🧪 Dry Run</button>
+    <button style="padding: 10px 20px; background: var(--bg-elevated); color: var(--text-primary); border: 1px solid var(--border); cursor: pointer;">⏸ השהה</button>
+    <button style="padding: 10px 20px; background: var(--bg-elevated); color: var(--loss); border: 1px solid var(--loss); cursor: pointer; margin-right: auto;">🔴 עצור חירום</button>
+  </div>
+</div>
+
 <!-- ============ POLISH: VEGAS FLIP ============ -->
 <div class="section">
   <div class="section-number">+</div>
@@ -1306,8 +1501,8 @@ body {
 <div class="section" style="border-color: var(--accent);">
   <div class="section-number" style="background: var(--profit);">END</div>
   <div class="section-tag signature">📋 בחר מה לבנות</div>
-  <h2>🎯 17 הפיצ'רים · סדר יישום מומלץ</h2>
-  <div class="desc">כל פיצ'ר סומן ב-בייג' עם מספר. תגיד לי אילו לבנות ובאיזה סדר.</div>
+  <h2>🎯 20 הפיצ'רים · סדר יישום מומלץ</h2>
+  <div class="desc">כל פיצ'ר סומן בבייג' עם מספר. תגיד לי אילו לבנות ובאיזה סדר.</div>
 
   <div class="summary-grid">
     <div class="summary-card">
@@ -1344,14 +1539,16 @@ body {
       <div class="title">שלב 4 · CONNECTED</div>
       <div class="list">
         <strong>17</strong> Discord Webhook 🎯<br>
-        <strong>18</strong> News Calendar
+        <strong>18</strong> News Calendar<br>
+        <strong>20</strong> Copy Trader Pro 🔁
       </div>
     </div>
     <div class="summary-card">
-      <div class="title">שלב 5 · SIGNATURE MOVE</div>
+      <div class="title">שלב 5 · SIGNATURE MOVES</div>
       <div class="list">
         <strong>07</strong> Flight Recorder 🎬<br>
-        <em style="color:var(--text-muted);">(הכי מרשים, הכי מורכב)</em>
+        <strong>19</strong> Year Calendar 📅<br>
+        <em style="color:var(--text-muted);">(הכי מרשימים ויזואלית)</em>
       </div>
     </div>
     <div class="summary-card">
@@ -1370,7 +1567,110 @@ body {
 </div>
 
 <script>
-// Heatmap generator
+// Year heatmap generator (GitHub-style)
+(function() {
+  const grid = document.getElementById('yearGrid');
+  const labels = document.getElementById('monthLabels');
+  if (!grid) return;
+  const monthNames = ['ינו','פבר','מרץ','אפר','מאי','יונ','יול','אוג','ספט','אוק','נוב','דצמ'];
+  // Build 52 weeks x 7 days
+  const totalCells = 52 * 7;
+  // Fake deterministic PnL per day
+  const dayPnl = [];
+  for (let i = 0; i < totalCells; i++) {
+    const dow = i % 7;
+    if (dow === 6 || dow === 5) { dayPnl.push(null); continue; } // weekend
+    const r = Math.sin(i * 1.3) * 0.5 + Math.cos(i * 0.7) * 0.4;
+    if (Math.abs(r) < 0.15) { dayPnl.push(null); continue; }
+    const base = 120;
+    dayPnl.push(Math.round(r * base));
+  }
+  for (let i = 0; i < totalCells; i++) {
+    const v = dayPnl[i];
+    const cell = document.createElement('div');
+    cell.style.aspectRatio = '1';
+    cell.style.minHeight = '14px';
+    if (v === null) {
+      cell.style.background = '#1a1a1a';
+    } else if (v > 0) {
+      const op = Math.min(1, v / 200);
+      cell.style.background = `rgba(0, 212, 170, ${0.2 + op * 0.75})`;
+    } else {
+      const op = Math.min(1, Math.abs(v) / 200);
+      cell.style.background = `rgba(255, 71, 87, ${0.3 + op * 0.65})`;
+    }
+    cell.title = v === null ? 'לא סחרת' : (v > 0 ? '+' : '') + '$' + v;
+    cell.style.cursor = 'pointer';
+    grid.appendChild(cell);
+  }
+  // Month labels (approximate - every ~4-5 weeks)
+  for (let m = 0; m < 12; m++) {
+    const label = document.createElement('div');
+    label.textContent = monthNames[m];
+    label.style.gridColumn = `${Math.round(m * 4.33) + 1} / span 4`;
+    labels.appendChild(label);
+  }
+})();
+
+// Month view (December)
+(function() {
+  const mg = document.getElementById('monthGrid');
+  if (!mg) return;
+  // Dec 2026: starts on Tuesday (day 2 if Sunday=0)
+  const startDow = 2; // Tue
+  const daysInMonth = 31;
+  // Blank cells
+  for (let i = 0; i < startDow; i++) {
+    const blank = document.createElement('div');
+    blank.style.minHeight = '60px';
+    mg.appendChild(blank);
+  }
+  // Realistic sample PnL
+  const dec = [
+    80, 120, -40, 160, null, null, // week 1 (Tue-Sat)
+    60, 90, -80, 140, 110, null, null, // week 2
+    180, -60, 95, 120, 85, null, null, // week 3
+    110, 45, -120, 85, 140, null, null, // week 4
+    null, 60, 40, 46 // week 5 (today = 22nd)
+  ];
+  for (let d = 0; d < daysInMonth; d++) {
+    const day = d + 1;
+    const v = dec[d] !== undefined ? dec[d] : null;
+    const cell = document.createElement('div');
+    cell.style.minHeight = '60px';
+    cell.style.padding = '8px';
+    cell.style.border = '1px solid var(--border)';
+    cell.style.fontFamily = 'var(--mono)';
+    cell.style.fontSize = '11px';
+    cell.style.cursor = 'pointer';
+    cell.style.display = 'flex';
+    cell.style.flexDirection = 'column';
+    cell.style.justifyContent = 'space-between';
+    const isToday = day === 22;
+    if (isToday) {
+      cell.style.borderColor = 'var(--accent)';
+      cell.style.borderWidth = '2px';
+    }
+    if (v === null) {
+      cell.style.background = 'var(--bg-elevated)';
+      cell.innerHTML = `<div style="color:var(--text-muted);">${day}</div><div style="color:var(--text-muted); font-size:9px;">—</div>`;
+    } else if (v > 0) {
+      const op = Math.min(0.5, v / 300);
+      cell.style.background = `rgba(0, 212, 170, ${0.1 + op})`;
+      cell.innerHTML = `<div>${day}</div><div style="color:var(--profit); font-weight:600;">+$${v}</div>`;
+    } else {
+      const op = Math.min(0.5, Math.abs(v) / 200);
+      cell.style.background = `rgba(255, 71, 87, ${0.1 + op})`;
+      cell.innerHTML = `<div>${day}</div><div style="color:var(--loss); font-weight:600;">-$${Math.abs(v)}</div>`;
+    }
+    if (isToday) {
+      cell.innerHTML += `<div style="font-size:9px; color:var(--accent); letter-spacing:1px;">היום</div>`;
+    }
+    mg.appendChild(cell);
+  }
+})();
+
+// Day×Hour heatmap generator
 (function() {
   const grid = document.getElementById('hmgrid');
   if (!grid) return;
