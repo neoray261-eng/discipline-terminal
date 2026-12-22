@@ -986,6 +986,19 @@ const he_hhmmss = ts => {
   const d = typeof ts === 'string' ? new Date(ts) : new Date(ts);
   return d.toLocaleTimeString('he-IL', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
 };
+// Always render in Israel time, regardless of the user's OS timezone
+const il_hhmm = ts => {
+  const d = ts instanceof Date ? ts : new Date(ts);
+  return d.toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+};
+const il_weekday = ts => {
+  const d = ts instanceof Date ? ts : new Date(ts);
+  return d.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'short' });
+};
+const il_full = ts => {
+  const d = ts instanceof Date ? ts : new Date(ts);
+  return d.toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+};
 
 // Compute P&L from pts_diff using contract symbol
 function computeTradePnL(t) {
@@ -2281,7 +2294,7 @@ let _newsBlackoutUntil = 0;
 
 // ==== Hebrew translations ====
 const COUNTRY_HE = {
-  'USD':'דולר','EUR':'יורו','GBP':'פאונד','JPY':'ין','AUD':'אוסט\'',
+  'USD':'ארה"ב','EUR':'יורו','GBP':'פאונד','JPY':'ין','AUD':'אוסט\'',
   'CAD':'קנדי','CHF':'פרנק','NZD':'ניו-זיל\'','CNY':'יואן','KRW':'וון',
   'HKD':'הונג-קונג','SGD':'סינגפור','MXN':'פזו','INR':'רופי','BRL':'ריאל',
   'ZAR':'ראנד','TRY':'לירה','ILS':'שקל','RUB':'רובל'
@@ -2617,7 +2630,7 @@ function showEventInfo(eventIdx) {
   const tm = TIER_META[tier];
   const info = getEventInfo(e);
   const d = new Date(e.date);
-  const when = d.toLocaleString('he-IL',{weekday:'long', day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'});
+  const when = il_full(d);
 
   $('eventInfoHeader').innerHTML = `
     <div style="flex:1;">
@@ -2950,7 +2963,7 @@ function updateNewsBlackout() {
   if (active) {
     const until = new Date(new Date(active.date).getTime() + WINDOW_MS);
     banner.style.display = 'block';
-    banner.innerHTML = `🚫 נעילת חדשות קריטית · <strong>${translateNewsTitle(active.title)}</strong> · הכניסה לעסקה נעולה עד ${until.toTimeString().slice(0,5)}`;
+    banner.innerHTML = `🚫 נעילת חדשות קריטית · <strong>${translateNewsTitle(active.title)}</strong> · הכניסה לעסקה נעולה עד ${il_hhmm(until)}`;
     badge.style.display = 'inline-block';
     badge.textContent = '!';
     _newsBlackoutUntil = until.getTime();
@@ -2986,7 +2999,7 @@ function renderNewsTab() {
     all: '🌍 כל המטבעות · השבוע',
   };
   $('newsRangeInfo').textContent = `${rangeLabels[_newsFilter]} · ${filtered.length} אירועים`;
-  $('newsLastSync').textContent = `עודכן: ${new Date(_newsLastFetch).toTimeString().slice(0,5)}`;
+  $('newsLastSync').textContent = `עודכן: ${il_hhmm(_newsLastFetch)}`;
 
   // Next upcoming event — USD-only unless the "all" filter is on
   const usdOnly = _newsFilter !== 'all';
@@ -3006,7 +3019,7 @@ function renderNewsTab() {
             <div style="font-size:16px;font-weight:600;">${translateNewsTitle(next.title)}</div>
             <button onclick="showEventInfo(${nextIdx})" title="ניתוח מלא של הדוח" style="width:26px;height:26px;border-radius:50%;background:var(--bg-base);border:1px solid var(--accent);color:var(--accent);font-weight:700;font-size:13px;cursor:pointer;" onmouseover="this.style.background='var(--accent)';this.style.color='#000';" onmouseout="this.style.background='var(--bg-base)';this.style.color='var(--accent)';">?</button>
           </div>
-          <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${translateCountry(next.country)} · ${new Date(next.date).toLocaleString('he-IL',{weekday:'long', hour:'2-digit', minute:'2-digit'})}</div>
+          <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${translateCountry(next.country)} · ${il_full(next.date)}</div>
         </div>
         <div style="text-align:left;">
           <div style="font-family:var(--mono); font-size:22px; font-weight:700; color:var(--accent);">${when}</div>
@@ -3032,8 +3045,8 @@ function renderNewsTab() {
     const origIdx = _newsData.indexOf(e);
     const bg = isActive ? 'background:rgba(255,71,87,0.08);' : (tier === 1 ? `background:${tm.bg};` : '');
     return `<div style="display:flex;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);align-items:center;${bg}${isPast?'opacity:0.5;':''}">
-      <div style="font-family:var(--mono); color:var(--text-muted); min-width:50px; font-size:12px;">${d.toTimeString().slice(0,5)}</div>
-      <div style="font-family:var(--mono); font-size:10px; min-width:38px; text-align:center; padding:2px 6px; background:var(--bg-base);">${d.toLocaleDateString('he-IL',{weekday:'short'})}</div>
+      <div style="font-family:var(--mono); color:var(--text-muted); min-width:50px; font-size:12px;">${il_hhmm(d)}</div>
+      <div style="font-family:var(--mono); font-size:10px; min-width:38px; text-align:center; padding:2px 6px; background:var(--bg-base);">${il_weekday(d)}</div>
       <div style="font-family:var(--mono); font-size:10px; min-width:50px; text-align:center; padding:2px 6px; background:var(--bg-base);">${translateCountry(e.country)}</div>
       <div style="width:8px; height:24px; background:${tm.color};" title="${tm.label}"></div>
       <div style="flex:1;">${isActive?'<strong>':''}${translateNewsTitle(e.title)}${isActive?' · פעיל כעת</strong>':''}</div>
