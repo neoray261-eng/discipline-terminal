@@ -620,18 +620,13 @@ section { margin-bottom: 40px; padding-top: 10px; }
 
       <div class="grid-3" id="calKpis" style="margin-bottom:16px;"></div>
 
-      <div class="card" style="margin-bottom:16px;">
-        <div class="card-title"><span>שנה שלמה · GitHub-style</span><span id="calYearInfo">—</span></div>
-        <div id="calYearGrid"></div>
-      </div>
-
       <div class="card">
         <div class="card-title">
           <span>חודש בפירוט</span>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button class="btn" onclick="calChangeMonth(-1)">◀</button>
-            <span id="calMonthLabel" style="font-family:var(--mono); min-width:120px; text-align:center;">—</span>
-            <button class="btn" onclick="calChangeMonth(1)">▶</button>
+            <button class="btn" onclick="calChangeMonth(-1)">◀ הקודם</button>
+            <span id="calMonthLabel" style="font-family:var(--mono); min-width:140px; text-align:center;">—</span>
+            <button class="btn" onclick="calChangeMonth(1)">הבא ▶</button>
           </div>
         </div>
         <div id="calMonthGrid"></div>
@@ -647,14 +642,14 @@ section { margin-bottom: 40px; padding-top: 10px; }
         <div style="display:flex;gap:6px;" id="newsFilters">
           <button class="btn" data-newsfilter="today">היום</button>
           <button class="btn active" data-newsfilter="week">השבוע</button>
-          <button class="btn" data-newsfilter="high">High Impact בלבד</button>
-          <button class="btn" data-newsfilter="usd">USD בלבד</button>
+          <button class="btn" data-newsfilter="high">חשיבות גבוהה</button>
+          <button class="btn" data-newsfilter="usd">דולר בלבד</button>
         </div>
       </div>
 
       <!-- Active blackout banner -->
       <div id="newsBlackoutBanner" style="display:none; padding:14px; background:rgba(255,71,87,0.12); border:1px solid var(--loss); margin-bottom:12px; text-align:center; font-weight:600; color:var(--loss);">
-        🚫 NEWS BLACKOUT פעיל
+        🚫 נעילת חדשות פעילה
       </div>
 
       <!-- Next event countdown -->
@@ -1908,29 +1903,32 @@ function renderCopyTraderSection(d) {
   dot.style.background = live ? 'var(--profit)' : 'var(--warn)';
   dot.style.animation = live ? 'pulse 2s infinite' : 'none';
   status.innerHTML = live
-    ? '<strong style="color:var(--profit);">● מצב פעיל · LIVE</strong><span style="color:var(--text-muted);font-family:var(--mono);font-size:11px;margin-right:12px;">או Dry Run בבחירה</span>'
-    : '<strong style="color:var(--warn);">🧪 מצב בדיקה · DRY RUN</strong>';
+    ? '<strong style="color:var(--profit);">● מצב פעיל · משדר</strong><span style="color:var(--text-muted);font-family:var(--mono);font-size:11px;margin-right:12px;">אפשר לעבור למצב בדיקה</span>'
+    : '<strong style="color:var(--warn);">🧪 מצב בדיקה · אינו משדר</strong>';
 
   const decs = (ct.recent_decisions || []).slice();
   const lastDec = decs[decs.length - 1];
   $('ctLastDecision').textContent = lastDec ? `אחרון: ${he_hhmmss(lastDec.ts)}` : 'אין פעילות היום';
 
-  // Account cards (enhanced)
+  // Account cards (enhanced, supports N targets)
   const detected = ct.detected_accounts || [];
   const accs = d.accounts || [];
   const accsByName = Object.fromEntries(accs.map(a => [a.name, a]));
+  const numCards = detected.length || 2;
+  const cols = numCards <= 2 ? 2 : numCards === 3 ? 3 : 4;
+  $('copyAccounts').style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
   $('copyAccounts').innerHTML = detected.map((name, i) => {
     const a = accsByName[name] || { balance_current: 0, realized_pnl_today: 0, fills_today: 0 };
     const isFirst = i === 0;
     const borderColor = isFirst ? 'var(--accent)' : 'var(--funded)';
-    const label = isFirst ? '★ מקור · SOURCE' : '▶ יעד · TARGET';
+    const label = isFirst ? '★ חשבון מקור' : `↙ חשבון יעד #${i}`;
     return `<div style="padding:16px; background:var(--bg-elevated); border:1px solid ${borderColor};">
       <div style="font-family:var(--mono); font-size:11px; color:${borderColor}; letter-spacing:2px; margin-bottom:8px;">${label}</div>
-      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${name} · Lucid Customer</div>
-      <div class="num" style="font-size:28px; font-weight:700; margin-top:8px;">$${fmtNum(a.balance_current)}</div>
-      <div style="display:flex; gap:12px; margin-top:10px; font-family:var(--mono); font-size:11px;">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${name} · Lucid · פרופ</div>
+      <div class="num" style="font-size:24px; font-weight:700; margin-top:8px;">$${fmtNum(a.balance_current)}</div>
+      <div style="display:flex; gap:12px; margin-top:10px; font-family:var(--mono); font-size:11px; flex-wrap:wrap;">
         <span>עסקאות היום: <strong>${a.fills_today||0}</strong></span>
-        <span>ברוטו: <span class="${pnlClass(a.realized_pnl_today)}">${fmt$(a.realized_pnl_today)}</span></span>
+        <span>רווח יומי: <span class="${pnlClass(a.realized_pnl_today)}">${fmt$(a.realized_pnl_today)}</span></span>
       </div>
     </div>`;
   }).join('');
@@ -1953,10 +1951,10 @@ function renderCopyTraderSection(d) {
     if (diffs.length) avgLatency = Math.round(diffs.reduce((a,b)=>a+b,0)/diffs.length) + 'ms';
   }
   $('ctKpis').innerHTML = `
-    <div class="kpi"><div class="kpi-label">COPY SUCCESS</div><div class="kpi-value pnl-positive">${successPct}${totalDecs?'%':''}</div><div class="kpi-delta">${successful}/${totalDecs} הצליחו</div></div>
-    <div class="kpi"><div class="kpi-label">AVG LATENCY</div><div class="kpi-value">${avgLatency}</div><div class="kpi-delta pnl-neutral">בין החלטות</div></div>
-    <div class="kpi"><div class="kpi-label">SIZE MISMATCH</div><div class="kpi-value ${warnings>0?'pnl-negative':''}" style="${warnings>0?'color:var(--warn);':''}">${warnings}</div><div class="kpi-delta pnl-neutral">pos bounded</div></div>
-    <div class="kpi"><div class="kpi-label">FAILED COPIES</div><div class="kpi-value ${failed>0?'pnl-negative':''}">${failed}</div><div class="kpi-delta pnl-neutral">${failed?'צריך reconcile':'הכל OK'}</div></div>
+    <div class="kpi"><div class="kpi-label">הצלחת העתקה</div><div class="kpi-value pnl-positive">${successPct}${totalDecs?'%':''}</div><div class="kpi-delta">${successful}/${totalDecs} הצליחו</div></div>
+    <div class="kpi"><div class="kpi-label">זמן תגובה ממוצע</div><div class="kpi-value">${avgLatency}</div><div class="kpi-delta pnl-neutral">בין החלטות</div></div>
+    <div class="kpi"><div class="kpi-label">פער גודל</div><div class="kpi-value ${warnings>0?'pnl-negative':''}" style="${warnings>0?'color:var(--warn);':''}">${warnings}</div><div class="kpi-delta pnl-neutral">עסקאות עם הגבלה</div></div>
+    <div class="kpi"><div class="kpi-label">העתקות שנכשלו</div><div class="kpi-value ${failed>0?'pnl-negative':''}">${failed}</div><div class="kpi-delta pnl-neutral">${failed?'דורש תיאום ידני':'הכל תקין'}</div></div>
   `;
 
   // Smart Alerts
@@ -1966,11 +1964,11 @@ function renderCopyTraderSection(d) {
   if (src && tgt && Math.abs((src.fills_today||0) - (tgt.fills_today||0)) > 2) {
     alerts.push(`<strong>פער גודל בחשבונות</strong> - מקור: ${src.fills_today||0} עסקאות · יעד: ${tgt.fills_today||0} עסקאות. יש עסקה ידנית שלא הועתקה?`);
   }
-  if (warnings > 0) alerts.push(`<strong>${warnings} אזהרות גודל</strong> - חשבון היעד הוגבל ב-position bound. בדוק את ה-maxContracts`);
-  if (failed > 0) alerts.push(`<strong>reconcile נדרש</strong> - ${failed} עסקאות נכשלו. תסגור ידנית או לחץ RETRY`);
+  if (warnings > 0) alerts.push(`<strong>${warnings} אזהרות גודל</strong> - חשבון היעד הוגבל בגודל המותר. בדוק את מספר החוזים המקסימלי`);
+  if (failed > 0) alerts.push(`<strong>נדרש תיאום ידני</strong> - ${failed} עסקאות נכשלו. תסגור ידנית או נסה שוב`);
   if (alerts.length) {
     $('ctAlertsBox').innerHTML = `<div style="padding:14px; background:rgba(245,158,11,0.08); border:1px solid var(--warn);">
-      <div style="font-family:var(--mono); font-size:10px; color:var(--warn); letter-spacing:2px; margin-bottom:8px;">⚠️ SMART ALERTS</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--warn); letter-spacing:1px; margin-bottom:8px;">⚠️ התראות חכמות</div>
       <div style="font-size:13px; line-height:1.7;">${alerts.map(a => '· ' + a).join('<br>')}</div>
     </div>`;
   } else {
@@ -2000,12 +1998,12 @@ function renderCopyTraderSection(d) {
     const statusLabel = dec.failed
       ? '<span style="color:var(--loss);">✗ נכשל</span>'
       : dec.bounded_mirror
-        ? `<span style="color:var(--warn);">⚠ ${dec.bounded_mirror}</span>`
+        ? `<span style="color:var(--warn);">⚠ הוגבל: ${dec.bounded_mirror}</span>`
         : `<span style="color:var(--profit);">✓ הועתק ל: ${targets}</span>`;
-    return `<div style="padding: 10px 14px; border-right: 4px solid ${borderColor}; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 70px 100px 1fr 1fr; gap: 12px; align-items: center;">
+    return `<div style="padding: 10px 14px; border-right: 4px solid ${borderColor}; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 70px 110px 1fr 1fr; gap: 12px; align-items: center;">
       <div style="font-family:var(--mono); font-size:12px;">${he_hhmmss(dec.ts)}</div>
       <div><span style="color:${isBuy?'var(--profit)':'var(--loss)'}; font-weight:600;">${isBuy?'קנייה':'מכירה'}</span> · ${dec.action.split(' ')[1]||'1'} חוזים</div>
-      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">contract ${dec.contract_id} · ${dec.source_account} · net: ${dec.prev_netPos}→${dec.new_netPos}</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">חוזה ${dec.contract_id} · ${dec.source_account} · פוזיציה: ${dec.prev_netPos}→${dec.new_netPos}</div>
       <div style="font-family:var(--mono); font-size:11px;">${statusLabel}</div>
     </div>`;
   }).join('');
@@ -2191,43 +2189,15 @@ function renderCalendarTab() {
   const best = entries.reduce((max,x) => x.pnl > (max?.pnl ?? -Infinity) ? x : max, null);
   const worst = entries.reduce((min,x) => x.pnl < (min?.pnl ?? Infinity) ? x : min, null);
   $('calKpis').innerHTML = `
-    <div class="kpi"><div class="kpi-label">YTD ${_calYear}</div><div class="kpi-value ${pnlClass(yearPnl)}">${fmt$(yearPnl)}</div><div class="kpi-delta">${tradingDays} ימי מסחר · ${tradingDays?Math.round(greenDays/tradingDays*100):0}% ירוקים</div></div>
-    <div class="kpi"><div class="kpi-label">BEST DAY</div><div class="kpi-value pnl-positive">${best?fmt$(best.pnl):'—'}</div><div class="kpi-delta">${best?best.key:'—'}</div></div>
-    <div class="kpi"><div class="kpi-label">WORST DAY</div><div class="kpi-value pnl-negative">${worst?fmt$(worst.pnl):'—'}</div><div class="kpi-delta">${worst?worst.key:'—'}</div></div>
+    <div class="kpi"><div class="kpi-label">סה"כ ${_calYear}</div><div class="kpi-value ${pnlClass(yearPnl)}">${fmt$(yearPnl)}</div><div class="kpi-delta">${tradingDays} ימי מסחר · ${tradingDays?Math.round(greenDays/tradingDays*100):0}% ירוקים</div></div>
+    <div class="kpi"><div class="kpi-label">היום הטוב ביותר</div><div class="kpi-value pnl-positive">${best?fmt$(best.pnl):'—'}</div><div class="kpi-delta">${best?best.key:'—'}</div></div>
+    <div class="kpi"><div class="kpi-label">היום הגרוע ביותר</div><div class="kpi-value pnl-negative">${worst?fmt$(worst.pnl):'—'}</div><div class="kpi-delta">${worst?worst.key:'—'}</div></div>
   `;
 
   // Year label buttons
   $('calYearSelect').innerHTML = [_calYear-1, _calYear, _calYear+1].map(y =>
     `<button class="btn ${y===_calYear?'active':''}" onclick="calSetYear(${y})">${y}</button>`
   ).join('');
-  $('calYearInfo').textContent = `${tradingDays} ימי מסחר · ${entries.length} עם תנועה`;
-
-  // Year grid (GitHub style)
-  let gridHtml = '<div style="display:flex;gap:16px;align-items:flex-start;"><div style="display:grid;grid-template-rows:repeat(7,14px);gap:3px;font-family:var(--mono);font-size:9px;color:var(--text-muted);padding-top:2px;">';
-  gridHtml += HE_DOW.map(d => `<div>${d}</div>`).join('');
-  gridHtml += '</div><div style="flex:1;"><div style="display:grid;grid-template-columns:repeat(' + weeks + ',1fr);gap:3px;grid-template-rows:repeat(7,14px);">';
-  for (let w = 0; w < weeks; w++) {
-    for (let dow = 0; dow < 7; dow++) {
-      const idx = w * 7 + dow;
-      const c = dayCells[idx];
-      if (!c) { gridHtml += '<div></div>'; continue; }
-      let bg = '#1a1a1a';
-      const v = c.pnl;
-      if (v !== undefined) {
-        if (v > 0) { const op = Math.min(1, v/200); bg = `rgba(0,212,170,${0.25 + op*0.7})`; }
-        else if (v < 0) { const op = Math.min(1, Math.abs(v)/200); bg = `rgba(255,71,87,${0.3 + op*0.6})`; }
-      }
-      const title = v !== undefined ? `${c.key}: ${fmt$(v)} · ${c.n} עסקאות` : c.key;
-      gridHtml += `<div style="background:${bg};cursor:pointer;" title="${title}" onclick="calJumpTo('${c.key}')"></div>`;
-    }
-  }
-  gridHtml += '</div></div></div>';
-  gridHtml += '<div style="display:flex;align-items:center;gap:12px;margin-top:16px;font-family:var(--mono);font-size:11px;color:var(--text-muted);"><span>פחות</span>';
-  [0.1, 0.4, 0.7, 1].forEach(op => { gridHtml += `<div style="width:14px;height:14px;background:rgba(0,212,170,${op});"></div>`; });
-  gridHtml += '<span>יותר ($)</span><span style="margin-right:20px;">|</span>';
-  [0.4, 0.8].forEach(op => { gridHtml += `<div style="width:14px;height:14px;background:rgba(255,71,87,${op});"></div>`; });
-  gridHtml += '<span>הפסד</span></div>';
-  $('calYearGrid').innerHTML = gridHtml;
 
   renderMonthGrid(map);
 }
@@ -2309,7 +2279,7 @@ function updateNewsBlackout() {
   if (active) {
     const until = new Date(new Date(active.date).getTime() + WINDOW_MS);
     banner.style.display = 'block';
-    banner.innerHTML = `🚫 NEWS BLACKOUT פעיל · <strong>${active.title}</strong> · הכניסה לעסקה נעולה עד ${until.toTimeString().slice(0,5)}`;
+    banner.innerHTML = `🚫 נעילת חדשות פעילה · <strong>${active.title}</strong> · הכניסה לעסקה נעולה עד ${until.toTimeString().slice(0,5)}`;
     badge.style.display = 'inline-block';
     badge.textContent = '!';
     _newsBlackoutUntil = until.getTime();
@@ -2333,7 +2303,7 @@ function renderNewsTab() {
     filtered = filtered.filter(e => e.country === 'USD');
   }
   filtered.sort((a,b) => new Date(a.date) - new Date(b.date));
-  const rangeLabels = { today:'היום', week:'השבוע', high:'High Impact בלבד', usd:'USD בלבד' };
+  const rangeLabels = { today:'היום', week:'השבוע', high:'חשיבות גבוהה בלבד', usd:'דולר בלבד' };
   $('newsRangeInfo').textContent = `${rangeLabels[_newsFilter]} · ${filtered.length} אירועים`;
   $('newsLastSync').textContent = `עודכן: ${new Date(_newsLastFetch).toTimeString().slice(0,5)}`;
 
@@ -2345,7 +2315,8 @@ function renderNewsTab() {
     const mins = Math.round((t - now) / 60000);
     const when = mins < 60 ? `בעוד ${mins} דק'` : mins < 1440 ? `בעוד ${Math.round(mins/60)} שעות` : `בעוד ${Math.round(mins/1440)} ימים`;
     const impactColor = next.impact === 'High' ? 'var(--loss)' : next.impact === 'Medium' ? 'var(--warn)' : 'var(--text-muted)';
-    $('newsNextEvent').innerHTML = `<div class="card-title"><span>אירוע הבא</span><span style="font-family:var(--mono); font-size:11px; color:${impactColor};">${next.impact} impact</span></div>
+    const impactHe = { 'High':'חשיבות גבוהה', 'Medium':'חשיבות בינונית', 'Low':'חשיבות נמוכה' }[next.impact] || next.impact;
+    $('newsNextEvent').innerHTML = `<div class="card-title"><span>האירוע הבא</span><span style="font-family:var(--mono); font-size:11px; color:${impactColor};">${impactHe}</span></div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <div>
           <div style="font-size:16px;font-weight:600;margin-bottom:4px;">${next.title}</div>
@@ -2353,7 +2324,7 @@ function renderNewsTab() {
         </div>
         <div style="text-align:left;">
           <div style="font-family:var(--mono); font-size:22px; font-weight:700; color:var(--accent);">${when}</div>
-          ${next.forecast ? `<div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">forecast: ${next.forecast}</div>` : ''}
+          ${next.forecast ? `<div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">תחזית: ${next.forecast}</div>` : ''}
         </div>
       </div>`;
   } else {
@@ -2377,8 +2348,8 @@ function renderNewsTab() {
       <div style="font-family:var(--mono); font-size:10px; min-width:38px; text-align:center; padding:2px 6px; background:var(--bg-base);">${d.toLocaleDateString('he-IL',{weekday:'short'})}</div>
       <div style="font-family:var(--mono); font-size:10px; min-width:40px; text-align:center; padding:2px 6px; background:var(--bg-base);">${e.country}</div>
       <div style="width:8px; height:24px; background:${impactColor};"></div>
-      <div style="flex:1;">${isActive?'<strong>':''}${e.title}${isActive?' · ACTIVE</strong>':''}</div>
-      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left; min-width:160px;">${e.forecast ? `forecast: ${e.forecast} · prior: ${e.previous||'—'}` : (e.previous ? `prior: ${e.previous}` : '—')}</div>
+      <div style="flex:1;">${isActive?'<strong>':''}${e.title}${isActive?' · פעיל כעת</strong>':''}</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left; min-width:180px;">${e.forecast ? `תחזית: ${e.forecast} · קודם: ${e.previous||'—'}` : (e.previous ? `קודם: ${e.previous}` : '—')}</div>
     </div>`;
   }).join('');
 }
