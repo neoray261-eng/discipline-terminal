@@ -970,6 +970,7 @@ const DEFAULT_PLAYBOOK = [
 // ===== HELPERS =====
 const LS = {
   get(k, def) { try { const v = localStorage.getItem(k); return v === null ? def : JSON.parse(v); } catch { return def; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) { console.warn('LS.set failed', e); } },
 };
 const $ = id => document.getElementById(id);
 const todayKey = () => new Date().toISOString().slice(0,10);
