@@ -442,6 +442,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <div class="nav-item" data-tab="calendar"><span class="icon">📅</span>לוח שנה</div>
     <div class="nav-item" data-tab="news"><span class="icon">📰</span>חדשות<span class="nav-badge" id="newsBadge" style="background:var(--loss);display:none;">!</span></div>
     <div class="nav-item" data-tab="debrief"><span class="icon">🌙</span>דיברוף סוף יום</div>
+    <div class="nav-item" data-tab="flight"><span class="icon">🎬</span>Flight Recorder</div>
     <div class="nav-section-label" style="margin-top:20px;">אוטומציה</div>
     <div class="nav-item" data-tab="copy"><span class="icon">🔁</span>מעתיק עסקאות<span class="nav-badge" id="copyBadge">—</span></div>
     <div class="nav-section-label" style="margin-top:20px;">כללי</div>
@@ -667,6 +668,83 @@ section { margin-bottom: 40px; padding-top: 10px; }
 
       <!-- History panel -->
       <div id="debriefHistoryPanel" style="display:none;margin-top:20px;"></div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: Flight Recorder (#07) -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="flight">
+      <div class="section-header">
+        <div class="section-title">🎬 Flight Recorder · שחזור יום מסחר</div>
+        <div style="color:var(--text-muted);font-size:11px;">לצפות בטייפ שלך כמו ספורטאי · עקומת הון, עסקאות, ואירועים דקה-דקה</div>
+      </div>
+
+      <!-- Date picker + headline -->
+      <div style="display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;background:var(--bg-card);border:1px solid var(--border);padding:14px 16px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <label style="font-size:11px;color:var(--text-muted);font-family:var(--mono);">תאריך:</label>
+          <input type="date" id="flightDate" style="background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;padding:6px 10px;">
+          <button class="btn" onclick="flightDateShift(-1)" title="יום קודם">◀</button>
+          <button class="btn" onclick="flightDateShift(1)" title="יום הבא">▶</button>
+          <button class="btn" onclick="flightSetToday()" style="background:var(--accent);color:#000;border:none;font-weight:700;">היום</button>
+        </div>
+        <div id="flightHeadline" style="text-align:center;font-family:var(--mono);font-size:12px;color:var(--text-muted);">—</div>
+        <div id="flightSummary" style="text-align:left;font-family:var(--mono);font-size:12px;">—</div>
+      </div>
+
+      <!-- Main flight board -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);padding:18px;margin-bottom:14px;">
+        <!-- Time labels -->
+        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-bottom:6px;" id="flightTimeLabels">
+          <span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span><span>21:00</span>
+        </div>
+
+        <!-- Equity curve track -->
+        <div style="position:relative;width:100%;height:160px;background:var(--bg-base);border:1px solid var(--border);overflow:hidden;" id="flightTrack">
+          <svg id="flightCurve" viewBox="0 0 1000 160" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;"></svg>
+          <div id="flightEvents" style="position:absolute;inset:0;pointer-events:none;"></div>
+          <div id="flightPlayhead" style="position:absolute;top:0;bottom:0;width:2px;background:var(--accent);box-shadow:0 0 12px var(--accent);right:0%;pointer-events:none;"></div>
+        </div>
+
+        <!-- Scrub bar -->
+        <div style="position:relative;height:28px;margin-top:10px;background:var(--bg-base);border:1px solid var(--border);cursor:pointer;" id="flightScrub">
+          <div id="flightScrubPlayed" style="position:absolute;top:0;bottom:0;right:0;width:0%;background:linear-gradient(90deg,rgba(255,140,0,0.08),rgba(255,140,0,0.22));"></div>
+          <div id="flightScrubHandle" style="position:absolute;top:-4px;bottom:-4px;width:4px;background:var(--accent);box-shadow:0 0 10px var(--accent);right:0%;"></div>
+        </div>
+
+        <!-- Controls -->
+        <div style="display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap;">
+          <button class="btn" id="flightPlayBtn" onclick="flightTogglePlay()" style="background:var(--accent);color:#000;border:none;padding:8px 18px;font-weight:700;">▶ Play</button>
+          <button class="btn" onclick="flightSeek(0)" title="לתחילה">⏮</button>
+          <button class="btn" onclick="flightSeek(1)" title="לסוף">⏭</button>
+          <button class="btn" onclick="flightRestart()" title="התחל מחדש">↻ Restart</button>
+          <div style="display:flex;align-items:center;gap:6px;margin-right:10px;">
+            <label style="font-size:11px;color:var(--text-muted);">מהירות:</label>
+            <select id="flightSpeed" onchange="flightUpdateSpeed()" style="background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:var(--mono);font-size:12px;padding:4px 8px;">
+              <option value="30">30x</option>
+              <option value="60" selected>60x</option>
+              <option value="120">120x</option>
+              <option value="300">300x</option>
+              <option value="600">600x</option>
+            </select>
+          </div>
+          <div style="margin-right:auto;font-family:var(--mono);font-size:12px;color:var(--text-muted);" id="flightReadout">—</div>
+        </div>
+      </div>
+
+      <!-- Current-moment snapshot -->
+      <div class="grid-4" id="flightSnapshot">
+        <div class="kpi"><div class="kpi-label">זמן נוכחי</div><div class="kpi-value" id="flightKpiTime">—</div><div class="kpi-delta pnl-neutral">בטיימליין</div></div>
+        <div class="kpi"><div class="kpi-label">PnL עד רגע זה</div><div class="kpi-value" id="flightKpiPnl">—</div><div class="kpi-delta pnl-neutral" id="flightKpiPnlSub">—</div></div>
+        <div class="kpi"><div class="kpi-label">עסקאות שנסגרו</div><div class="kpi-value" id="flightKpiTrades">—</div><div class="kpi-delta pnl-neutral" id="flightKpiTradesSub">—</div></div>
+        <div class="kpi"><div class="kpi-label">אירועים</div><div class="kpi-value" id="flightKpiEvents">—</div><div class="kpi-delta pnl-neutral">שבועה · טילט · צ'ק-אין</div></div>
+      </div>
+
+      <!-- Event log -->
+      <div style="background:var(--bg-card);border:1px solid var(--border);padding:14px 16px;margin-top:14px;">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);letter-spacing:1.5px;margin-bottom:10px;">📋 טיימליין אירועים · היום הנבחר</div>
+        <div id="flightEventLog" style="font-size:12px;max-height:280px;overflow-y:auto;"></div>
+      </div>
     </section>
 
     <!-- ========================================= -->
@@ -2391,6 +2469,301 @@ function showDebriefHistory() {
 // Re-render debrief tab when user navigates to it
 document.querySelectorAll('.nav-item[data-tab="debrief"]').forEach(el => {
   el.addEventListener('click', () => setTimeout(renderDebriefTab, 50));
+});
+
+// ===== FLIGHT RECORDER (#07) =====
+// Watch a trading day replay like a tape — equity curve, trade dots, rule events,
+// scrubbable timeline with variable-speed playback.
+const FLIGHT = {
+  dateKey: null,
+  dayStartMs: 0,
+  dayEndMs: 0,
+  trades: [],
+  events: [],
+  equityPath: [], // [{ts, cum}]
+  playing: false,
+  speed: 60,
+  cursor: 0, // 0..1 position in the day
+  rafId: null,
+  lastWall: 0,
+};
+
+function _flightDayBounds(dateKey) {
+  // Day runs 06:00 → 23:00 Israel time
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const start = new Date(y, m-1, d, 6, 0, 0).getTime();
+  const end = new Date(y, m-1, d, 23, 0, 0).getTime();
+  return { start, end };
+}
+
+function _flightLoadDay(dateKey) {
+  FLIGHT.dateKey = dateKey;
+  const { start, end } = _flightDayBounds(dateKey);
+  FLIGHT.dayStartMs = start;
+  FLIGHT.dayEndMs = end;
+
+  // Pull trades for this day
+  const all = LS.get('dt_trades', []) || [];
+  const trades = all.filter(t => {
+    const dkey = (t.date || '').slice(0,10);
+    return dkey === dateKey;
+  }).map(t => {
+    const ts = t.ts || (t.date ? new Date(t.date).getTime() : null);
+    return { ...t, ts: ts || start };
+  }).filter(t => t.ts >= start && t.ts <= end).sort((a,b) => a.ts - b.ts);
+
+  // Build equity path (cumulative PnL after each closed trade)
+  let cum = 0;
+  const eq = [{ ts: start, cum: 0 }];
+  trades.forEach(t => { cum += (t.pnl_usd || 0); eq.push({ ts: t.ts, cum }); });
+  eq.push({ ts: end, cum });
+
+  // Events: oath history, psych done, tilt lockouts
+  const events = [];
+  const oath = LS.get('dt_oath_' + dateKey, null);
+  if (oath && Array.isArray(oath.history)) {
+    oath.history.forEach(h => {
+      if (h.ts && h.ts >= start && h.ts <= end) {
+        events.push({
+          ts: h.ts,
+          kind: h.action === 'broken' ? 'oath_broken' : h.action === 'signed' ? 'oath_signed' : 'oath_check',
+          label: h.action === 'broken' ? '💔 שבירת שבועה' : h.action === 'signed' ? '🛡️ חתימת שבועה' : '✓ סימון שבועה',
+          detail: h.reason || (h.oathIdx != null ? (OATH_VOWS[h.oathIdx]||{}).text : (h.signature || ''))
+        });
+      }
+    });
+  }
+  const psych = LS.get('dt_psych_' + dateKey, null);
+  if (psych && psych.timestamp) {
+    const pts = new Date(psych.timestamp).getTime();
+    if (pts >= start && pts <= end) {
+      events.push({ ts: pts, kind: 'psych', label: '🧠 צ׳ק-אין פסיכולוגי', detail: `ציון ${psych.score}/10${psych.redFlag ? ' · דגל אדום' : ''}` });
+    }
+  }
+  const locks = (LS.get('dt_lockout_log', []) || []).filter(l => l.ts >= start && l.ts <= end);
+  locks.forEach(l => events.push({ ts: l.ts, kind: 'tilt', label: '🚫 נעילת טילט', detail: (l.reasons||[]).join(' · ') }));
+
+  events.sort((a,b) => a.ts - b.ts);
+
+  FLIGHT.trades = trades;
+  FLIGHT.events = events;
+  FLIGHT.equityPath = eq;
+  FLIGHT.cursor = 1; // start at end by default; user hits Restart to replay
+}
+
+function _flightTsAtCursor() {
+  return FLIGHT.dayStartMs + FLIGHT.cursor * (FLIGHT.dayEndMs - FLIGHT.dayStartMs);
+}
+
+function _flightInterpEquity(ts) {
+  // linear interp through equityPath for cum at time ts
+  const eq = FLIGHT.equityPath;
+  if (!eq.length) return 0;
+  if (ts <= eq[0].ts) return eq[0].cum;
+  if (ts >= eq[eq.length-1].ts) return eq[eq.length-1].cum;
+  for (let i = 0; i < eq.length - 1; i++) {
+    if (ts >= eq[i].ts && ts <= eq[i+1].ts) {
+      // Step function (equity jumps at trade close, not smooth)
+      return eq[i].cum;
+    }
+  }
+  return eq[eq.length-1].cum;
+}
+
+function _flightEquityExtent() {
+  let min = 0, max = 0;
+  FLIGHT.equityPath.forEach(p => { if (p.cum < min) min = p.cum; if (p.cum > max) max = p.cum; });
+  if (min === 0 && max === 0) { min = -100; max = 100; } // avoid flat
+  const pad = Math.max(50, (max - min) * 0.15);
+  return { min: min - pad, max: max + pad };
+}
+
+function flightRender() {
+  const el = $('flightHeadline');
+  if (!el) return;
+  const d = new Date(FLIGHT.dateKey + 'T12:00:00');
+  const dayLabel = d.toLocaleDateString('he-IL', { weekday:'long', day:'2-digit', month:'long' });
+  const totalPnl = FLIGHT.equityPath.length ? FLIGHT.equityPath[FLIGHT.equityPath.length-1].cum : 0;
+  const total = FLIGHT.trades.length;
+  const wins = FLIGHT.trades.filter(t => t.outcome === 'WIN').length;
+  const losses = FLIGHT.trades.filter(t => t.outcome === 'LOSS').length;
+  el.innerHTML = `📅 ${dayLabel}`;
+  $('flightSummary').innerHTML = total
+    ? `<span style="color:${totalPnl>=0?'var(--profit)':'var(--loss)'};">${fmt$(totalPnl)}</span> · ${total} עסקאות · ${wins}W/${losses}L · ${FLIGHT.events.length} אירועים`
+    : `<span style="color:var(--text-muted);">אין עסקאות ביום זה · ${FLIGHT.events.length} אירועים בלבד</span>`;
+
+  // Equity curve SVG
+  const svg = $('flightCurve');
+  const { min, max } = _flightEquityExtent();
+  const W = 1000, H = 160;
+  const y = v => H - ((v - min) / (max - min)) * H;
+  const x = ts => ((ts - FLIGHT.dayStartMs) / (FLIGHT.dayEndMs - FLIGHT.dayStartMs)) * W;
+  // Build path (step function)
+  let pathD = `M 0 ${y(0)}`;
+  FLIGHT.equityPath.forEach((p, i) => {
+    if (i === 0) pathD += ` L ${x(p.ts)} ${y(p.cum)}`;
+    else {
+      pathD += ` L ${x(p.ts)} ${y(FLIGHT.equityPath[i-1].cum)}`;
+      pathD += ` L ${x(p.ts)} ${y(p.cum)}`;
+    }
+  });
+  const fillD = pathD + ` L ${W} ${H} L 0 ${H} Z`;
+  // Zero line
+  const zeroY = y(0);
+  // Trade dots
+  const dots = FLIGHT.trades.map(t => {
+    const cx = x(t.ts), cy = y(_flightInterpEquity(t.ts));
+    const color = t.outcome === 'WIN' ? '#00D4AA' : t.outcome === 'LOSS' ? '#FF4757' : '#F59E0B';
+    return `<circle cx="${cx}" cy="${cy}" r="5" fill="${color}" stroke="#0A0A0A" stroke-width="2"/>`;
+  }).join('');
+  svg.innerHTML = `
+    <line x1="0" y1="${zeroY}" x2="${W}" y2="${zeroY}" stroke="#2A2A2A" stroke-width="1" stroke-dasharray="4,4"/>
+    <path d="${fillD}" fill="rgba(255,140,0,0.08)"/>
+    <path d="${pathD}" fill="none" stroke="#FF8C00" stroke-width="2"/>
+    ${dots}
+  `;
+
+  // Event markers
+  const evHost = $('flightEvents');
+  evHost.innerHTML = FLIGHT.events.map(e => {
+    const pct = ((e.ts - FLIGHT.dayStartMs) / (FLIGHT.dayEndMs - FLIGHT.dayStartMs)) * 100;
+    const color = e.kind === 'oath_broken' || e.kind === 'tilt' ? 'var(--loss)' : e.kind === 'oath_signed' ? 'var(--profit)' : 'var(--accent)';
+    return `<div title="${e.label} · ${e.detail}" style="position:absolute;right:${pct}%;top:4px;bottom:4px;width:2px;background:${color};opacity:0.85;"></div>`;
+  }).join('');
+
+  // Event log
+  $('flightEventLog').innerHTML = (FLIGHT.events.length || FLIGHT.trades.length)
+    ? [
+        ...FLIGHT.trades.map(t => ({ ts: t.ts, kind: 'trade', label: `${t.outcome === 'WIN' ? '✅' : t.outcome === 'LOSS' ? '🔴' : '⚪'} עסקה ${t.outcome}`, detail: `${fmt$(t.pnl_usd||0)} · ${t.playbook_name || 'ללא סטאפ'}${t.contracts?` · ${t.contracts} חוזים`:''}` })),
+        ...FLIGHT.events
+      ].sort((a,b) => a.ts - b.ts).map(e => {
+        const col = e.kind === 'trade' ? (e.label.includes('WIN')?'var(--profit)':e.label.includes('LOSS')?'var(--loss)':'var(--warn)') : (e.kind==='oath_broken'||e.kind==='tilt'?'var(--loss)':e.kind==='oath_signed'?'var(--profit)':'var(--accent)');
+        return `<div style="display:flex;gap:10px;padding:6px 0;border-bottom:1px dotted var(--border);"><span style="font-family:var(--mono);color:var(--text-muted);min-width:50px;">${il_hhmm(e.ts)}</span><span style="color:${col};min-width:170px;">${e.label}</span><span style="color:var(--text-muted);flex:1;">${e.detail||''}</span></div>`;
+      }).join('')
+    : '<div style="text-align:center;color:var(--text-muted);padding:20px 0;">אין נתונים ביום זה</div>';
+
+  flightUpdateCursor();
+}
+
+function flightUpdateCursor() {
+  const pctRight = FLIGHT.cursor * 100;
+  $('flightPlayhead').style.right = pctRight + '%';
+  $('flightScrubPlayed').style.width = pctRight + '%';
+  $('flightScrubHandle').style.right = pctRight + '%';
+  const nowTs = _flightTsAtCursor();
+  $('flightKpiTime').textContent = il_hhmm(nowTs);
+  const cum = _flightInterpEquity(nowTs);
+  const kpi = $('flightKpiPnl');
+  kpi.textContent = fmt$(cum);
+  kpi.className = 'kpi-value ' + (cum > 0 ? 'pnl-positive' : cum < 0 ? 'pnl-negative' : 'pnl-neutral');
+  const finalPnl = FLIGHT.equityPath.length ? FLIGHT.equityPath[FLIGHT.equityPath.length-1].cum : 0;
+  $('flightKpiPnlSub').textContent = finalPnl !== cum ? `יסיים ב-${fmt$(finalPnl)}` : 'סופי';
+  const tradesDone = FLIGHT.trades.filter(t => t.ts <= nowTs).length;
+  $('flightKpiTrades').textContent = `${tradesDone} / ${FLIGHT.trades.length}`;
+  $('flightKpiTradesSub').textContent = tradesDone === FLIGHT.trades.length ? 'יום סגור' : 'ממשיך';
+  const eventsHit = FLIGHT.events.filter(e => e.ts <= nowTs).length;
+  $('flightKpiEvents').textContent = `${eventsHit} / ${FLIGHT.events.length}`;
+  const d = new Date(nowTs);
+  $('flightReadout').textContent = `${il_hhmm(nowTs)} · מהירות ${FLIGHT.speed}x${FLIGHT.playing ? ' · ▶' : ' · ⏸'}`;
+}
+
+function flightTogglePlay() {
+  FLIGHT.playing = !FLIGHT.playing;
+  $('flightPlayBtn').textContent = FLIGHT.playing ? '⏸ Pause' : '▶ Play';
+  $('flightPlayBtn').style.background = FLIGHT.playing ? 'var(--warn)' : 'var(--accent)';
+  if (FLIGHT.playing) {
+    if (FLIGHT.cursor >= 1) FLIGHT.cursor = 0;
+    FLIGHT.lastWall = performance.now();
+    const step = (now) => {
+      if (!FLIGHT.playing) return;
+      const dtMs = now - FLIGHT.lastWall;
+      FLIGHT.lastWall = now;
+      const sim = dtMs * FLIGHT.speed; // simulated ms
+      const total = FLIGHT.dayEndMs - FLIGHT.dayStartMs;
+      FLIGHT.cursor += sim / total;
+      if (FLIGHT.cursor >= 1) {
+        FLIGHT.cursor = 1;
+        FLIGHT.playing = false;
+        $('flightPlayBtn').textContent = '▶ Play';
+        $('flightPlayBtn').style.background = 'var(--accent)';
+      }
+      flightUpdateCursor();
+      FLIGHT.rafId = requestAnimationFrame(step);
+    };
+    FLIGHT.rafId = requestAnimationFrame(step);
+  } else if (FLIGHT.rafId) {
+    cancelAnimationFrame(FLIGHT.rafId);
+  }
+}
+
+function flightSeek(pct) {
+  FLIGHT.cursor = Math.max(0, Math.min(1, pct));
+  flightUpdateCursor();
+}
+function flightRestart() {
+  FLIGHT.playing = false;
+  $('flightPlayBtn').textContent = '▶ Play';
+  $('flightPlayBtn').style.background = 'var(--accent)';
+  FLIGHT.cursor = 0;
+  flightUpdateCursor();
+  flightTogglePlay();
+}
+function flightUpdateSpeed() {
+  FLIGHT.speed = parseInt($('flightSpeed').value, 10);
+  flightUpdateCursor();
+}
+function flightDateShift(days) {
+  const d = new Date(FLIGHT.dateKey + 'T12:00:00');
+  d.setDate(d.getDate() + days);
+  const nk = _dateKey(d);
+  $('flightDate').value = nk;
+  _flightLoadDay(nk);
+  FLIGHT.playing = false;
+  $('flightPlayBtn').textContent = '▶ Play';
+  flightRender();
+}
+function flightSetToday() {
+  const today = _dateKey(new Date());
+  $('flightDate').value = today;
+  _flightLoadDay(today);
+  FLIGHT.playing = false;
+  $('flightPlayBtn').textContent = '▶ Play';
+  flightRender();
+}
+
+// Wire up scrub-bar clicking
+function flightInitScrub() {
+  const scrub = $('flightScrub');
+  if (!scrub || scrub._wired) return;
+  scrub._wired = true;
+  const seekFromEvent = (e) => {
+    const rect = scrub.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const pct = 1 - (x / rect.width); // RTL: right=0 cursor, left=1
+    flightSeek(pct);
+  };
+  let dragging = false;
+  scrub.addEventListener('mousedown', (e) => { dragging = true; seekFromEvent(e); });
+  window.addEventListener('mousemove', (e) => { if (dragging) seekFromEvent(e); });
+  window.addEventListener('mouseup', () => { dragging = false; });
+}
+
+// Lazy init when flight tab opens
+function flightInitIfNeeded() {
+  if (!$('flightDate')) return;
+  flightInitScrub();
+  if (!FLIGHT.dateKey) flightSetToday();
+  else flightRender();
+}
+document.querySelectorAll('.nav-item[data-tab="flight"]').forEach(el => {
+  el.addEventListener('click', () => setTimeout(flightInitIfNeeded, 50));
+});
+document.addEventListener('DOMContentLoaded', () => {
+  const dateEl = $('flightDate');
+  if (dateEl) {
+    dateEl.value = _dateKey(new Date());
+    dateEl.addEventListener('change', () => { _flightLoadDay(dateEl.value); flightRender(); });
+  }
 });
 
 // ===== TRADING WINDOWS =====
