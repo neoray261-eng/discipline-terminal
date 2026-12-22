@@ -417,7 +417,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
 </div>
 
 <!-- Global oath nudge — pulsing banner visible from every tab until signed -->
-<div id="oathNudgeGlobal" style="display:none;position:sticky;top:0;z-index:700;background:linear-gradient(90deg,rgba(255,140,0,0.22),rgba(255,140,0,0.12));border-bottom:2px solid var(--accent);padding:10px 20px;cursor:pointer;animation:oathPulse 2.2s ease-in-out infinite;" onclick="openSignOath()">
+<div id="oathNudgeGlobal" style="display:none;position:relative;z-index:50;background:linear-gradient(90deg,rgba(255,140,0,0.22),rgba(255,140,0,0.12));border-bottom:2px solid var(--accent);padding:10px 20px;cursor:pointer;animation:oathPulse 2.2s ease-in-out infinite;" onclick="openSignOath()">
   <div style="max-width:1400px;margin:0 auto;display:flex;align-items:center;gap:14px;justify-content:center;">
     <span style="font-size:20px;">🛡️</span>
     <span style="font-weight:700;color:var(--accent);font-size:14px;">לא חתמת על שבועת היום</span>
@@ -471,10 +471,10 @@ section { margin-bottom: 40px; padding-top: 10px; }
           <div style="padding:22px;">
             <div id="oathSignPreview" style="padding:14px;background:var(--bg-base);border:1px solid var(--border);font-size:13px;line-height:1.8;margin-bottom:16px;"></div>
             <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">חתימה (שם או ראשי תיבות)</label>
-            <input id="oathSignInput" type="text" placeholder="לדוגמה: נהוראי" autocomplete="off" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:16px;padding:12px 14px;margin-bottom:16px;">
-            <div style="display:flex;gap:8px;">
-              <button class="btn" style="background:var(--accent);color:#000;border:none;flex:1;padding:10px;font-weight:700;" onclick="confirmSignOath()">✍️ חתום ונעל ליום</button>
-              <button class="btn" onclick="$('oathSignModal').style.display='none'">ביטול</button>
+            <input id="oathSignInput" type="text" placeholder="לדוגמה: נהוראי · Enter לחתימה" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSignOath();}" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:16px;padding:12px 14px;margin-bottom:16px;">
+            <div style="display:flex;gap:8px;position:relative;z-index:2;">
+              <button type="button" id="btnConfirmSign" class="btn" style="background:var(--accent);color:#000;border:none;flex:1;padding:12px;font-weight:700;font-size:14px;cursor:pointer;position:relative;z-index:3;" onclick="confirmSignOath();return false;">✍️ חתום ונעל ליום</button>
+              <button type="button" class="btn" style="cursor:pointer;" onclick="$('oathSignModal').style.display='none';return false;">ביטול</button>
             </div>
           </div>
         </div>
@@ -1347,6 +1347,13 @@ function openSignOath() {
   $('oathSignInput').value = LS.get('dt_oath_last_signature', '');
   $('oathSignModal').style.display = 'block';
   setTimeout(() => $('oathSignInput').focus(), 100);
+  // Belt-and-suspenders: re-wire the confirm button each open via addEventListener
+  const btn = $('btnConfirmSign');
+  if (btn) {
+    const fresh = btn.cloneNode(true);
+    btn.parentNode.replaceChild(fresh, btn);
+    fresh.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); confirmSignOath(); });
+  }
 }
 
 function confirmSignOath() {
