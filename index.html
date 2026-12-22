@@ -1198,14 +1198,15 @@ function renderAutoSyncStatus() {
     host.innerHTML = '';
     return;
   }
+  const syncBtn = `<a href="disciplinesync://start"
+      title="מפעיל את הסקריפט ברקע במחשב המקומי — Chromium יעלה ל-20 שניות ואז יוסתר"
+      style="padding:4px 10px;font-size:11px;background:rgba(74,158,255,0.12);color:#4A9EFF;border:1px solid #4A9EFF;border-radius:6px;text-decoration:none;white-space:nowrap;">
+      ▶ הפעל סנכרון מקומי</a>`;
   if (!info.ok) {
     host.innerHTML = `<div class="card" style="margin-bottom:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
         <span style="font-size:12px;color:var(--star);">⚠️ ${info.msg}</span>
-        <a href="https://www.tradingview.com/" target="_blank" rel="noopener"
-           style="padding:6px 12px;font-size:12px;background:rgba(0,217,163,0.12);color:var(--bull);border:1px solid var(--bull);border-radius:6px;text-decoration:none;">
-          פתח TradingView
-        </a>
+        ${syncBtn}
       </div>
     </div>`;
     return;
@@ -1222,9 +1223,7 @@ function renderAutoSyncStatus() {
       <span style="color:${color};">
         ${icon} סנכרון אוטומטי מ-Tradovate · ${when} · ${info.total} עסקאות סה"כ ${addedText}
       </span>
-      ${info.stale ? `<a href="https://www.tradingview.com/" target="_blank" rel="noopener"
-        style="padding:4px 10px;font-size:11px;background:rgba(0,217,163,0.12);color:var(--bull);border:1px solid var(--bull);border-radius:6px;text-decoration:none;">
-        פתח TradingView</a>` : ''}
+      ${syncBtn}
     </div>
   </div>`;
 }
