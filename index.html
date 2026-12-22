@@ -450,6 +450,9 @@ section { margin-bottom: 40px; padding-top: 10px; }
         <div class="oath-item" data-oath="2"><div class="box"></div><div class="txt">אני עוצר אחרי 2 עסקאות או $200 הפסד — מה שקודם.</div><div class="num">03</div></div>
       </div>
 
+      <!-- Tilt Detector Banner -->
+      <div id="tiltBanner" style="display:none;margin-bottom:12px;"></div>
+
       <!-- Day Status -->
       <div class="day-status" id="dayStatusBanner">
         <div class="top">מצב היום</div>
@@ -872,6 +875,28 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <!-- Screenshot full view -->
     <div id="shotFullModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:600;" onclick="this.style.display='none'">
       <img id="shotFullImg" style="max-width:95vw;max-height:95vh;object-fit:contain;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);"/>
+    </div>
+
+    <!-- Tilt Lockout Overlay -->
+    <div id="tiltLockoutOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.96);z-index:900;overflow-y:auto;padding:40px 20px;">
+      <div style="max-width:560px;margin:40px auto 0;background:var(--bg-card);border:2px solid var(--loss);padding:0;">
+        <div style="padding:20px 24px;background:rgba(255,71,87,0.15);border-bottom:1px solid var(--loss);">
+          <div style="font-size:18px;font-weight:700;color:var(--loss);">🚫 נעילת טילט אוטומטית</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">המערכת זיהתה מצב מסוכן. אסור לסחור עד שהנעילה תסתיים.</div>
+        </div>
+        <div style="padding:24px;">
+          <div style="text-align:center;margin-bottom:22px;">
+            <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);margin-bottom:6px;">זמן נותר לנעילה</div>
+            <div id="tiltLockoutTimer" style="font-family:var(--mono);font-size:64px;font-weight:700;color:var(--loss);line-height:1;">—</div>
+          </div>
+          <div id="tiltLockoutReasons" style="padding:12px 14px;background:var(--bg-base);border:1px solid var(--border);margin-bottom:16px;font-size:12px;line-height:1.7;"></div>
+          <div style="text-align:center;font-size:12px;color:var(--text-muted);line-height:1.6;">
+            השתמש בזמן הזה כדי לקום, לנשום, לשתות מים.<br>
+            אל תסתכל על הגרף. אל תחשוב על "להחזיר".<br>
+            אם חייבים לסחור — תעשה את הצ'ק-אין הפסיכולוגי מחדש וראה אם המצב השתנה.
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Psych Check-in modal -->
@@ -1514,6 +1539,160 @@ function renderPsychCard() {
   }
 }
 renderPsychCard();
+
+// ===== TILT DETECTOR =====
+// Monitors recent trades + psych score to detect behavioral tilt patterns
+// and locks the trader out when the risk score crosses the red threshold.
+function _tiltTodayTrades() {
+  const now = Date.now();
+  const dayStart = new Date(new Date().setHours(0,0,0,0)).getTime();
+  return LS.get('dt_trades', []).filter(t => {
+    const ts = t.ts || new Date(t.date).getTime();
+    return ts >= dayStart && ts <= now;
+  }).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+}
+function computeTiltScore() {
+  const trades = _tiltTodayTrades();
+  const now = Date.now();
+  const reasons = [];
+  let score = 0;
+
+  // 1. Consecutive losses — strongest tilt signal
+  let streak = 0;
+  for (let i = trades.length - 1; i >= 0; i--) {
+    const t = trades[i];
+    if (t.outcome === 'LOSS') streak++;
+    else if (t.outcome === 'WIN' || t.outcome === 'BE') break;
+  }
+  if (streak >= 2) {
+    score += streak === 2 ? 25 : streak === 3 ? 50 : 70;
+    reasons.push(`🔴 ${streak} הפסדים רצופים`);
+  }
+
+  // 2. Rapid-fire trading (3+ trades within 10 minutes)
+  const last10min = trades.filter(t => (t.ts || 0) > now - 10*60*1000);
+  if (last10min.length >= 3) {
+    score += 25;
+    reasons.push(`⚡ ${last10min.length} עסקאות ב-10 דקות`);
+  } else if (last10min.length >= 2) {
+    score += 10;
+    reasons.push(`⚡ 2 עסקאות ב-10 דקות — מהיר`);
+  }
+
+  // 3. Size escalation after a loss (revenge sizing)
+  for (let i = 1; i < trades.length; i++) {
+    const prev = trades[i-1], cur = trades[i];
+    if (prev.outcome === 'LOSS' && (cur.contracts || 0) >= (prev.contracts || 0) * 1.5 && cur.contracts > 1) {
+      score += 30;
+      reasons.push(`💥 הגדלת גודל אחרי הפסד (${prev.contracts}→${cur.contracts})`);
+      break;
+    }
+  }
+
+  // 4. Daily P&L trajectory — big drawdown relative to day
+  const dayPnl = trades.reduce((s, t) => s + (t.pnl_usd || 0), 0);
+  const settings = LS.get('dt_settings', {});
+  const dailyCap = settings.dailyCap || 200;
+  if (dayPnl < -dailyCap * 0.6) {
+    score += 20;
+    reasons.push(`📉 הפסד יומי קרוב לסף (${fmt$(dayPnl)})`);
+  }
+
+  // 5. Psych score influence — compromised state amplifies risk
+  const psych = getPsychCheckin();
+  if (psych && psych.redFlag) {
+    score += 40;
+    reasons.push(`🚫 דגל אדום מהצ'ק-אין הפסיכולוגי`);
+  } else if (psych && psych.score >= 7) {
+    score += 25;
+    reasons.push(`🧠 ציון פסיכולוגי גבוה (${psych.score}/10)`);
+  } else if (!psych && trades.length > 0) {
+    score += 10;
+    reasons.push(`⚠️ מסחר ללא צ'ק-אין פסיכולוגי`);
+  }
+
+  let severity;
+  if (score >= 80) severity = 'lockout';
+  else if (score >= 60) severity = 'critical';
+  else if (score >= 35) severity = 'warning';
+  else if (score >= 15) severity = 'watch';
+  else severity = 'calm';
+
+  return { score: Math.min(100, score), severity, reasons, streak };
+}
+
+function getTiltLockoutUntil() {
+  return parseInt(localStorage.getItem('dt_tilt_lockout_until') || '0', 10);
+}
+function setTiltLockout(mins, reasons) {
+  const until = Date.now() + mins * 60 * 1000;
+  localStorage.setItem('dt_tilt_lockout_until', String(until));
+  localStorage.setItem('dt_tilt_lockout_reasons', JSON.stringify(reasons));
+  return until;
+}
+function clearTiltLockout() {
+  localStorage.removeItem('dt_tilt_lockout_until');
+  localStorage.removeItem('dt_tilt_lockout_reasons');
+}
+
+function renderTiltBanner() {
+  const banner = $('tiltBanner');
+  const overlay = $('tiltLockoutOverlay');
+  if (!banner) return;
+
+  const lockoutUntil = getTiltLockoutUntil();
+  const now = Date.now();
+  if (lockoutUntil > now) {
+    overlay.style.display = 'block';
+    const secs = Math.ceil((lockoutUntil - now) / 1000);
+    const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+    const ss = String(secs % 60).padStart(2, '0');
+    $('tiltLockoutTimer').textContent = `${mm}:${ss}`;
+    const reasons = LS.get('dt_tilt_lockout_reasons', []);
+    $('tiltLockoutReasons').innerHTML = '<div style="font-weight:700;margin-bottom:8px;color:var(--loss);">למה נעלת?</div>' +
+      reasons.map(r => `<div>${r}</div>`).join('');
+    return;
+  } else if (overlay.style.display === 'block') {
+    overlay.style.display = 'none';
+    clearTiltLockout();
+  }
+
+  const t = computeTiltScore();
+  if (t.severity === 'calm') {
+    banner.style.display = 'none';
+    return;
+  }
+
+  if (t.severity === 'lockout') {
+    setTiltLockout(15, t.reasons);
+    renderTiltBanner();
+    return;
+  }
+
+  const palette = {
+    watch:    { bg: 'rgba(6,182,212,0.08)',  border: 'var(--info)', color: 'var(--info)',  icon: '👁️', label: 'מעקב' },
+    warning:  { bg: 'rgba(245,158,11,0.1)',  border: 'var(--warn)', color: 'var(--warn)',  icon: '⚠️', label: 'אזהרה' },
+    critical: { bg: 'rgba(255,71,87,0.12)',  border: 'var(--loss)', color: 'var(--loss)',  icon: '🔴', label: 'קריטי' },
+  }[t.severity];
+
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div style="padding:14px 16px;background:${palette.bg};border:1px solid ${palette.border};">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:${t.reasons.length ? '8px' : '0'};">
+        <div style="font-weight:700;color:${palette.color};font-size:14px;">${palette.icon} גלאי טילט · ${palette.label}</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">ציון סיכון</div>
+          <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:${palette.color};">${t.score}<span style="font-size:11px;color:var(--text-muted);">/100</span></div>
+          ${t.severity === 'critical' ? `<button class="btn" style="background:${palette.color};color:#fff;border:none;padding:6px 12px;font-weight:600;" onclick="setTiltLockout(15, computeTiltScore().reasons); renderTiltBanner();">נעל אותי 15 דק׳</button>` : ''}
+        </div>
+      </div>
+      ${t.reasons.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;font-size:12px;">${t.reasons.map(r => `<span style="padding:3px 8px;background:var(--bg-base);border:1px solid var(--border);">${r}</span>`).join('')}</div>` : ''}
+      ${t.severity === 'critical' ? `<div style="margin-top:10px;font-size:12px;color:${palette.color};font-weight:600;">⛔ חובה להפסיק. עוד עסקה אחת בכיוון הזה = נעילה אוטומטית.</div>` : ''}
+    </div>
+  `;
+}
+renderTiltBanner();
+setInterval(renderTiltBanner, 15000);
 
 // ===== TRADING WINDOWS =====
 function renderWindows() {
@@ -2481,8 +2660,11 @@ function renderDayStatus(d) {
 
   const banner = $('dayStatusBanner');
   banner.className = 'day-status';
+  const tiltLockUntil = getTiltLockoutUntil();
+  const tiltLocked = tiltLockUntil > Date.now();
   let main, sub, cls;
-  if (!inWindow) { cls='waiting'; main='⏸ מחוץ לחלון מסחר'; sub='המתן לחלון הבא'; }
+  if (tiltLocked) { cls='locked'; const secs = Math.ceil((tiltLockUntil - Date.now())/1000); main='🚫 נעילת טילט אוטומטית'; sub=`זמן נותר: ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`; }
+  else if (!inWindow) { cls='waiting'; main='⏸ מחוץ לחלון מסחר'; sub='המתן לחלון הבא'; }
   else if (cooldownActive) { cls='locked'; main='🔒 Cooldown פעיל'; sub='המתן לסיום הנעילה'; }
   else if (!underCap) { cls='locked'; main='🚫 נחצתה תקרת הפסד יומית'; sub=`הפסדת ${fmt$(todayPnl)} · תקרה: -$${settings.dailyCap}`; }
   else if (!underTradeLim) { cls='locked'; main='🚫 חרגת ממכסת עסקאות'; sub=`${fillsToday/2} עסקאות · מגבלה: ${settings.maxTrades}`; }
