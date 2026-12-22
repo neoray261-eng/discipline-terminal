@@ -1657,20 +1657,27 @@ function _syncedTradeToJournal(st) {
 function mergeAutoTrades(d) {
   if (!d || !Array.isArray(d.trades)) return 0;
   const existing = LS.get('dt_trades', []);
-  const have = new Set(existing.map(t => t.id));
-  let added = 0;
+  const byId = new Map(existing.map(t => [t.id, t]));
+  let added = 0, updated = 0;
   for (const st of d.trades) {
     const mapped = _syncedTradeToJournal(st);
-    if (!have.has(mapped.id)) {
+    const prev = byId.get(mapped.id);
+    if (!prev) {
       existing.push(mapped);
-      have.add(mapped.id);
+      byId.set(mapped.id, mapped);
       added++;
+    } else if (prev.source === 'auto' && (prev.outcome === 'OPEN' || prev.outcome == null) && mapped.outcome && mapped.outcome !== 'OPEN') {
+      prev.outcome = mapped.outcome;
+      prev.exit_price = mapped.exit_price;
+      prev.pnl_usd = mapped.pnl_usd;
+      prev.contracts = mapped.contracts || prev.contracts;
+      updated++;
     }
   }
-  if (added > 0) {
+  if (added > 0 || updated > 0) {
     localStorage.setItem('dt_trades', JSON.stringify(existing));
   }
-  return added;
+  return added + updated;
 }
 
 async function loadLiveData() {
