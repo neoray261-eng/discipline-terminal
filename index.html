@@ -2247,7 +2247,9 @@ function calJumpTo(dateKey) {
 }
 
 // ===== NEWS TAB =====
-const NEWS_URL = 'https://nfs.faireconomy.media/ff_calendar_thisweek.json';
+// Proxy via your trading-journal-data repo (GitHub Action refreshes hourly)
+// because ForexFactory blocks CORS from browser
+const NEWS_URL = 'https://raw.githubusercontent.com/neoray261-eng/trading-journal-data/main/news_calendar.json';
 let _newsFilter = 'week';
 let _newsData = [];
 let _newsLastFetch = 0;
