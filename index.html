@@ -400,6 +400,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <div class="cmd-hint" onclick="openCmd()">
       חיפוש והפעלת פקודות <kbd>Ctrl+K</kbd>
     </div>
+    <button class="btn" id="btnTopSync" onclick="manualSync()" title="שליפת עסקאות וחדשות מ-Tradovate/GitHub" style="margin-right:12px;padding:6px 14px;font-size:12px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 סנכרן</button>
   </div>
   <div class="account-switcher" id="accountSwitcher"></div>
 </div>
@@ -510,7 +511,10 @@ section { margin-bottom: 40px; padding-top: 10px; }
 
       <div class="section-header">
         <div class="section-title">היום · פעיל עכשיו</div>
-        <div style="color:var(--text-muted);font-size:11px;" id="syncInfo">—</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="color:var(--text-muted);font-size:11px;" id="syncInfo">—</div>
+          <button class="btn" id="btnManualSync" onclick="manualSync()" style="padding:5px 12px;font-size:11px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 סנכרן עכשיו</button>
+        </div>
       </div>
 
       <!-- KPIs -->
@@ -2828,6 +2832,21 @@ function mergeAutoTrades(d) {
     localStorage.setItem('dt_trades', JSON.stringify(existing));
   }
   return added + updated;
+}
+
+async function manualSync() {
+  const btns = [$('btnManualSync'), $('btnTopSync')].filter(Boolean);
+  const originals = btns.map(b => b.textContent);
+  btns.forEach(b => { b.disabled = true; b.textContent = '⏳ מסנכרן...'; });
+  try {
+    await loadLiveData();
+    if (typeof loadNewsData === 'function') await loadNewsData();
+    btns.forEach(b => { b.textContent = '✓ סונכרן'; });
+    setTimeout(() => btns.forEach((b, i) => { b.disabled = false; b.textContent = originals[i]; }), 1500);
+  } catch (e) {
+    btns.forEach(b => { b.textContent = '✗ נכשל'; });
+    setTimeout(() => btns.forEach((b, i) => { b.disabled = false; b.textContent = originals[i]; }), 2000);
+  }
 }
 
 async function loadLiveData() {
