@@ -400,7 +400,8 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <div class="cmd-hint" onclick="openCmd()">
       חיפוש והפעלת פקודות <kbd>Ctrl+K</kbd>
     </div>
-    <button class="btn" id="btnTopSync" onclick="manualSync()" title="שליפת עסקאות וחדשות מ-Tradovate/GitHub" style="margin-right:12px;padding:6px 14px;font-size:12px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 סנכרן</button>
+    <a href="disciplinesync://start" id="btnLocalSync" title="מפעיל את הסקריפט ברקע במחשב המקומי — Chromium יעלה ל-20 שניות ואז יוסתר, גורף Tradovate ודוחף לגיטהאב" style="margin-right:12px;padding:6px 12px;font-size:12px;background:rgba(74,158,255,0.12);color:#4A9EFF;border:1px solid #4A9EFF;text-decoration:none;font-weight:700;white-space:nowrap;">▶ הפעל סנכרון מקומי</a>
+    <button class="btn" id="btnTopSync" onclick="manualSync()" title="שליפת עסקאות וחדשות מ-GitHub (אחרי שהסנכרון המקומי רץ)" style="margin-right:8px;padding:6px 14px;font-size:12px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 משוך מגיטהאב</button>
   </div>
   <div class="account-switcher" id="accountSwitcher"></div>
 </div>
@@ -511,9 +512,10 @@ section { margin-bottom: 40px; padding-top: 10px; }
 
       <div class="section-header">
         <div class="section-title">היום · פעיל עכשיו</div>
-        <div style="display:flex;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <div style="color:var(--text-muted);font-size:11px;" id="syncInfo">—</div>
-          <button class="btn" id="btnManualSync" onclick="manualSync()" style="padding:5px 12px;font-size:11px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 סנכרן עכשיו</button>
+          <a href="disciplinesync://start" title="מפעיל את הסקריפט במחשב — Chromium גורף Tradovate ודוחף לגיטהאב (~20 שנ')" style="padding:4px 10px;font-size:11px;background:rgba(74,158,255,0.12);color:#4A9EFF;border:1px solid #4A9EFF;text-decoration:none;font-weight:700;">▶ הפעל סנכרון מקומי</a>
+          <button class="btn" id="btnManualSync" onclick="manualSync()" title="שליפת העדכון שהסנכרון המקומי כבר דחף לגיטהאב" style="padding:4px 10px;font-size:11px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 משוך מגיטהאב</button>
         </div>
       </div>
 
