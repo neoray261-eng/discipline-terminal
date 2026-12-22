@@ -428,6 +428,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <div class="nav-item" data-tab="analytics"><span class="icon">📊</span>אנליטיקה</div>
     <div class="nav-item" data-tab="calendar"><span class="icon">📅</span>לוח שנה</div>
     <div class="nav-item" data-tab="news"><span class="icon">📰</span>חדשות<span class="nav-badge" id="newsBadge" style="background:var(--loss);display:none;">!</span></div>
+    <div class="nav-item" data-tab="debrief"><span class="icon">🌙</span>דיברוף סוף יום</div>
     <div class="nav-section-label" style="margin-top:20px;">אוטומציה</div>
     <div class="nav-item" data-tab="copy"><span class="icon">🔁</span>מעתיק עסקאות<span class="nav-badge" id="copyBadge">—</span></div>
     <div class="nav-section-label" style="margin-top:20px;">כללי</div>
@@ -570,6 +571,46 @@ section { margin-bottom: 40px; padding-top: 10px; }
           <div class="kpi"><div class="kpi-label">SUDS מקסימלי</div><div class="kpi-value" id="limSuds">—</div></div>
         </div>
       </div>
+    </section>
+
+    <!-- ========================================= -->
+    <!-- טאב: דיברוף סוף יום (EOD) -->
+    <!-- ========================================= -->
+    <section class="tab-section" data-tab="debrief">
+      <div class="section-header">
+        <div class="section-title">🌙 דיברוף סוף יום · סגירה רגשית ומקצועית</div>
+        <div style="color:var(--text-muted);font-size:11px;" id="debriefHeaderInfo">—</div>
+      </div>
+
+      <!-- Day summary KPIs -->
+      <div class="grid-4" id="debriefKpis" style="margin-bottom:16px;"></div>
+
+      <!-- Today's story — timeline of trades -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title"><span>📜 הסיפור של היום</span><span id="debriefTradeCount" style="font-family:var(--mono);font-size:11px;color:var(--text-muted);">—</span></div>
+        <div id="debriefTimeline" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- Debrief questions form -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">✍️ רפלקציה · 4 שאלות</div>
+        <div id="debriefForm" style="margin-top:12px;"></div>
+      </div>
+
+      <!-- AI insight -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">🧠 תובנה מה-AI</div>
+        <div id="debriefAiArea" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- Submit / History -->
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button id="debriefSubmitBtn" class="btn" style="background:var(--accent);color:#000;border:none;font-weight:700;padding:10px 20px;flex:1;" onclick="submitDebrief()">🌙 סגור את היום</button>
+        <button class="btn" onclick="showDebriefHistory()">📅 היסטוריה</button>
+      </div>
+
+      <!-- History panel -->
+      <div id="debriefHistoryPanel" style="display:none;margin-top:20px;"></div>
     </section>
 
     <!-- ========================================= -->
@@ -1743,6 +1784,207 @@ function testTiltBanner() {
 }
 renderTiltBanner();
 setInterval(renderTiltBanner, 15000);
+
+// ===== EOD DEBRIEF =====
+// End-of-day ritual: 4 questions + AI reads the full day (trades + psych + tilt)
+// and gives you one sharp sentence of insight.
+const DEBRIEF_QUESTIONS = [
+  { id:'what_worked', label:'מה עבד היום?', ph:'סט-אפ ספציפי, החלטה טובה, רגע של סבלנות — מה שבאמת זרם היום.' },
+  { id:'what_failed', label:'מה לא עבד?', ph:'טעות ספציפית, חוק ששברת, רגע שהרגשת שאיבדת שליטה. תהיה כן.' },
+  { id:'lesson',      label:'לקח אחד למחר (משפט אחד)', ph:'לא רשימה. לא תיאוריה. רק דבר אחד שאתה הולך לעשות אחרת מחר.' },
+  { id:'feeling',     label:'איך אתה סוגר את היום רגשית?', ph:'מילה או שתיים. "מרוצה", "מתוסכל", "נייטרלי", "ריק", "גאה"...' },
+];
+
+function getTodayDebrief() { return LS.get('dt_debrief_' + todayKey(), null); }
+function _debriefDraft() { return LS.get('dt_debrief_draft_' + todayKey(), {}); }
+function _saveDebriefDraft(draft) { LS.set('dt_debrief_draft_' + todayKey(), draft); }
+
+function _debriefDayStats() {
+  const dayStart = new Date(new Date().setHours(0,0,0,0)).getTime();
+  const trades = LS.get('dt_trades', []).filter(t => (t.ts || new Date(t.date).getTime()) >= dayStart);
+  const closed = trades.filter(t => t.outcome && t.outcome !== 'OPEN');
+  const wins = closed.filter(t => t.outcome === 'WIN');
+  const losses = closed.filter(t => t.outcome === 'LOSS');
+  const pnl = closed.reduce((s, t) => s + (t.pnl_usd || 0), 0);
+  const psych = getPsychCheckin();
+  const tilt = computeTiltScore();
+  return { trades, closed, wins, losses, pnl, psych, tilt };
+}
+
+function renderDebriefTab() {
+  const s = _debriefDayStats();
+  const existing = getTodayDebrief();
+  $('debriefHeaderInfo').textContent = existing
+    ? `הושלם היום · ${il_hhmm(existing.timestamp)}`
+    : `${s.closed.length} עסקאות סגורות היום`;
+
+  // KPIs
+  const pnlCls = s.pnl > 0 ? 'pnl-positive' : s.pnl < 0 ? 'pnl-negative' : 'pnl-neutral';
+  const winRate = s.closed.length ? Math.round((s.wins.length / s.closed.length) * 100) : null;
+  $('debriefKpis').innerHTML = `
+    <div class="kpi"><div class="kpi-label">P&L היום</div><div class="kpi-value ${pnlCls}">${fmt$(s.pnl)}</div><div class="kpi-delta pnl-neutral">${s.closed.length} עסקאות</div></div>
+    <div class="kpi"><div class="kpi-label">% נצחונות</div><div class="kpi-value">${winRate !== null ? winRate + '%' : '—'}</div><div class="kpi-delta pnl-neutral">${s.wins.length}W / ${s.losses.length}L</div></div>
+    <div class="kpi"><div class="kpi-label">צ'ק-אין רגשי</div><div class="kpi-value" style="color:${s.psych ? (s.psych.score <= 3 ? 'var(--profit)' : s.psych.score <= 6 ? 'var(--warn)' : 'var(--loss)') : 'var(--text-muted)'};">${s.psych ? s.psych.score + '/10' : '—'}</div><div class="kpi-delta pnl-neutral">${s.psych ? (s.psych.redFlag ? 'דגל אדום' : 'סומן') : 'לא בוצע'}</div></div>
+    <div class="kpi"><div class="kpi-label">ציון טילט</div><div class="kpi-value" style="color:${s.tilt.score <= 20 ? 'var(--profit)' : s.tilt.score <= 50 ? 'var(--warn)' : 'var(--loss)'};">${s.tilt.score}/100</div><div class="kpi-delta pnl-neutral">${s.tilt.severity}</div></div>
+  `;
+
+  // Timeline
+  $('debriefTradeCount').textContent = `${s.closed.length} סגורות · ${s.trades.length - s.closed.length} פתוחות`;
+  if (!s.trades.length) {
+    $('debriefTimeline').innerHTML = '<div class="empty" style="padding:20px;text-align:center;">אין עסקאות היום</div>';
+  } else {
+    const sorted = s.trades.slice().sort((a,b) => (a.ts||0) - (b.ts||0));
+    $('debriefTimeline').innerHTML = sorted.map(t => {
+      const time = t.ts ? il_hhmm(t.ts) : '—';
+      const outcome = t.outcome || 'OPEN';
+      const color = outcome === 'WIN' ? 'var(--profit)' : outcome === 'LOSS' ? 'var(--loss)' : 'var(--text-muted)';
+      const icon = outcome === 'WIN' ? '✓' : outcome === 'LOSS' ? '✗' : outcome === 'BE' ? '=' : '○';
+      return `<div style="display:flex;gap:12px;padding:8px 0;border-bottom:1px dashed var(--border);font-size:12px;align-items:center;">
+        <div style="font-family:var(--mono);color:var(--text-muted);min-width:46px;">${time}</div>
+        <div style="width:22px;text-align:center;color:${color};font-weight:700;">${icon}</div>
+        <div style="flex:1;">${t.symbol || '—'} · ${t.direction || '—'} · ${t.playbook_name || 'ללא'}</div>
+        <div style="font-family:var(--mono);color:${color};font-weight:700;min-width:70px;text-align:left;">${fmt$(t.pnl_usd || 0)}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Form
+  const draft = existing ? existing.answers : _debriefDraft();
+  if (existing) {
+    $('debriefForm').innerHTML = DEBRIEF_QUESTIONS.map(q => `
+      <div style="margin-bottom:14px;">
+        <div style="font-size:12px;font-weight:600;margin-bottom:6px;">${q.label}</div>
+        <div style="padding:10px 12px;background:var(--bg-base);border:1px solid var(--border);font-size:13px;line-height:1.6;min-height:40px;">${draft[q.id] || '<span style="color:var(--text-muted);">—</span>'}</div>
+      </div>
+    `).join('');
+    $('debriefSubmitBtn').textContent = '✏️ ערוך תשובות';
+    $('debriefSubmitBtn').onclick = () => {
+      localStorage.removeItem('dt_debrief_' + todayKey());
+      _saveDebriefDraft(draft);
+      renderDebriefTab();
+    };
+    // Show cached AI insight
+    if (existing.aiInsight) {
+      $('debriefAiArea').innerHTML = `<div style="padding:14px;background:linear-gradient(135deg,rgba(139,92,246,0.08),rgba(139,92,246,0.02));border:1px solid #8B5CF6;font-size:13px;line-height:1.75;">${formatAiText(existing.aiInsight)}</div>`;
+    }
+  } else {
+    $('debriefForm').innerHTML = DEBRIEF_QUESTIONS.map(q => `
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;">${q.label}</label>
+        <textarea id="dbf_${q.id}" placeholder="${q.ph}" style="width:100%;background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:13px;padding:10px 12px;min-height:60px;resize:vertical;" onblur="_debriefAutosave()">${draft[q.id] || ''}</textarea>
+      </div>
+    `).join('');
+    $('debriefSubmitBtn').textContent = '🌙 סגור את היום';
+    $('debriefSubmitBtn').onclick = submitDebrief;
+    $('debriefAiArea').innerHTML = '<div style="padding:14px;background:var(--bg-base);border:1px solid var(--border);font-size:12px;color:var(--text-muted);text-align:center;">התובנה תיווצר כשתסגור את היום</div>';
+  }
+}
+
+function _debriefAutosave() {
+  const draft = {};
+  DEBRIEF_QUESTIONS.forEach(q => { const el = $('dbf_' + q.id); if (el) draft[q.id] = el.value.trim(); });
+  _saveDebriefDraft(draft);
+}
+
+async function submitDebrief() {
+  const answers = {};
+  let anyFilled = false;
+  DEBRIEF_QUESTIONS.forEach(q => {
+    const el = $('dbf_' + q.id);
+    if (el) {
+      answers[q.id] = el.value.trim();
+      if (answers[q.id]) anyFilled = true;
+    }
+  });
+  if (!anyFilled) {
+    alert('מלא לפחות שאלה אחת לפני סגירת היום.');
+    return;
+  }
+  $('debriefSubmitBtn').disabled = true;
+  $('debriefSubmitBtn').textContent = '⏳ AI מנתח את היום שלך...';
+  $('debriefAiArea').innerHTML = '<div style="padding:14px;background:var(--bg-base);border:1px solid var(--border);display:flex;align-items:center;gap:10px;font-size:12px;color:var(--text-muted);"><span style="display:inline-block;width:14px;height:14px;border:2px solid #8B5CF6;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>AI קורא את כל היום שלך — עסקאות, רגש, טילט, תשובות...</div>';
+
+  const s = _debriefDayStats();
+  let aiInsight = null;
+  try {
+    const messages = buildDebriefPrompt(s, answers);
+    const r = await fetch(AI_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ messages }) });
+    if (r.ok) {
+      const data = await r.json();
+      aiInsight = data.analysis || null;
+    }
+  } catch (e) { console.warn('AI insight failed', e); }
+
+  const record = {
+    date: todayKey(),
+    timestamp: new Date().toISOString(),
+    answers,
+    stats: { pnl: s.pnl, closed: s.closed.length, wins: s.wins.length, losses: s.losses.length, psychScore: s.psych?.score ?? null, tiltScore: s.tilt.score },
+    aiInsight,
+  };
+  LS.set('dt_debrief_' + todayKey(), record);
+  localStorage.removeItem('dt_debrief_draft_' + todayKey());
+  renderDebriefTab();
+  $('debriefSubmitBtn').disabled = false;
+}
+
+function buildDebriefPrompt(s, answers) {
+  const system = `אתה מאמן פסיכולוגי לסוחרי יום בשוק האמריקאי. אתה קורא את היום של הסוחר (עסקאות, מצב רגשי, טילט, מה שכתב) ונותן לו **תובנה אחת חדה ומדויקת** — לא חמש. בעברית בלבד, 3-4 משפטים, חם אבל ישיר. אל תחמיא סתם. אם יש משהו אמיתי לשים עליו את האצבע — תעשה את זה. אם הסוחר באמת עבד טוב — תגיד בפירוש.`;
+  const tradesDesc = s.closed.length
+    ? s.closed.map(t => `${il_hhmm(t.ts||new Date(t.date))} ${t.outcome} ${fmt$(t.pnl_usd||0)} (${t.playbook_name||'ללא'})`).join('; ')
+    : 'ללא עסקאות סגורות';
+  const user = `היום של הסוחר (${todayKey()}):
+
+**נתונים אובייקטיביים:**
+- P&L: ${fmt$(s.pnl)}
+- עסקאות: ${s.wins.length} נצחונות / ${s.losses.length} הפסדים (מתוך ${s.closed.length} סגורות)
+- רצף: ${tradesDesc}
+- ציון פסיכולוגי בוקר: ${s.psych ? s.psych.score + '/10' + (s.psych.redFlag ? ' (דגל אדום)' : '') : 'לא בוצע'}
+- ציון טילט סוף יום: ${s.tilt.score}/100 (${s.tilt.severity})
+${s.tilt.reasons.length ? '- סיגנלי טילט: ' + s.tilt.reasons.join(', ') : ''}
+
+**מה הסוחר עצמו אמר:**
+- מה עבד: ${answers.what_worked || '(לא ענה)'}
+- מה לא עבד: ${answers.what_failed || '(לא ענה)'}
+- לקח למחר: ${answers.lesson || '(לא ענה)'}
+- איך סוגר רגשית: ${answers.feeling || '(לא ענה)'}
+
+תן תובנה אחת חדה (3-4 משפטים, עברית בלבד). שימ לב במיוחד לפערים — למשל אם הוא כתב "עבד טוב" אבל הנתונים אומרים אחרת, או אם הטילט הגיע לקריטי אבל הוא לא הזכיר את זה. היה אח גדול, לא יועץ מוסמך.`;
+  return [{ role:'system', content: system }, { role:'user', content: user }];
+}
+
+function showDebriefHistory() {
+  const panel = $('debriefHistoryPanel');
+  if (panel.style.display === 'block') { panel.style.display = 'none'; return; }
+  panel.style.display = 'block';
+  const records = [];
+  for (let i = 0; i < 60; i++) {
+    const d = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
+    const r = LS.get('dt_debrief_' + d, null);
+    if (r) records.push(r);
+  }
+  if (!records.length) {
+    panel.innerHTML = '<div class="card"><div class="empty" style="padding:20px;text-align:center;">אין היסטוריה של דיברופים עדיין</div></div>';
+    return;
+  }
+  panel.innerHTML = '<div class="card"><div class="card-title">📅 היסטוריית דיברופים (60 יום אחרונים)</div><div style="margin-top:12px;">' +
+    records.map(r => {
+      const cls = r.stats.pnl > 0 ? 'pnl-positive' : r.stats.pnl < 0 ? 'pnl-negative' : 'pnl-neutral';
+      return `<div style="padding:10px 0;border-bottom:1px dashed var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <div style="font-family:var(--mono);font-size:12px;">${r.date}</div>
+          <div style="font-family:var(--mono);font-weight:700;" class="${cls}">${fmt$(r.stats.pnl)} · ${r.stats.wins}W/${r.stats.losses}L</div>
+        </div>
+        ${r.answers.lesson ? `<div style="font-size:12px;color:var(--accent);">📌 ${r.answers.lesson}</div>` : ''}
+        ${r.aiInsight ? `<div style="font-size:11px;color:var(--text-muted);margin-top:4px;line-height:1.5;">${r.aiInsight.slice(0, 200)}${r.aiInsight.length > 200 ? '...' : ''}</div>` : ''}
+      </div>`;
+    }).join('') + '</div></div>';
+}
+
+// Re-render debrief tab when user navigates to it
+document.querySelectorAll('.nav-item[data-tab="debrief"]').forEach(el => {
+  el.addEventListener('click', () => setTimeout(renderDebriefTab, 50));
+});
 
 // ===== TRADING WINDOWS =====
 function renderWindows() {
