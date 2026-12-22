@@ -486,16 +486,16 @@ section { margin-bottom: 40px; padding-top: 10px; }
         </div>
       </div>
 
-      <!-- SUDS -->
+      <!-- Psych Check-in -->
       <div class="card" style="margin-top:12px;">
         <div class="card-title">
-          <span>SUDS · צ'ק-אין רגשי (0-10)</span>
+          <span>🧠 צ'ק-אין פסיכולוגי · מצב רגשי</span>
           <span id="sudsStatus">—</span>
         </div>
-        <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">
-          Subjective Units of Distress · מצב רגשי. סף לפעולה: <span class="num" id="sudsMax">6</span>.
+        <div id="psychCheckInArea" style="min-height:70px;"></div>
+        <div style="font-size:11px;color:var(--text-muted);margin-top:8px;">
+          7 שאלות פסיכולוגיות עקיפות · סף פעולה: <span class="num" id="sudsMax">6</span>/10 · מבוסס על פסיכולוגיית ספורט מקצועית
         </div>
-        <div class="suds-row" id="sudsRow"></div>
       </div>
 
       <!-- Trading Windows -->
@@ -874,6 +874,20 @@ section { margin-bottom: 40px; padding-top: 10px; }
       <img id="shotFullImg" style="max-width:95vw;max-height:95vh;object-fit:contain;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);"/>
     </div>
 
+    <!-- Psych Check-in modal -->
+    <div id="psychModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:800;overflow-y:auto;padding:30px 16px;">
+      <div style="max-width:620px;margin:0 auto;background:var(--bg-card);border:1px solid var(--border-strong);padding:0;">
+        <div style="padding:16px 22px;border-bottom:1px solid var(--border-strong);display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <div>
+            <div style="font-size:15px;font-weight:700;">🧠 צ'ק-אין פסיכולוגי</div>
+            <div id="psychProgress" style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-top:3px;">שאלה 1 מתוך 7</div>
+          </div>
+          <button class="btn" onclick="closePsychCheckin()" style="padding:4px 10px;">×</button>
+        </div>
+        <div id="psychBody" style="padding:22px;"></div>
+      </div>
+    </div>
+
     <!-- Event info modal -->
     <div id="eventInfoModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:700;overflow-y:auto;padding:30px 16px;" onclick="if(event.target===this)closeEventInfo()">
       <div style="max-width:720px;margin:0 auto;background:var(--bg-card);border:1px solid var(--border-strong);padding:0;">
@@ -1142,35 +1156,364 @@ function renderOath() {
 }
 renderOath();
 
-// ===== SUDS =====
-function renderSUDS() {
-  const row = $('sudsRow');
-  row.innerHTML = '';
-  for (let i = 0; i <= 10; i++) {
-    const b = document.createElement('div');
-    b.className = 'suds-btn' + (i === todaySuds ? ' active' : '') + (i > settings.sudsMax ? ' danger' : '');
-    b.textContent = i;
-    b.addEventListener('click', () => {
-      localStorage.setItem('dt_suds_' + todayKey(), JSON.stringify(i));
-      location.reload();
-    });
-    row.appendChild(b);
+// ===== PSYCHOLOGICAL CHECK-IN =====
+// Indirect projective questions instead of a 0-10 clicker.
+// Each option carries a score 0-10 (SUDS-equivalent: higher = more distress).
+// An option flagged redFlag:true forces immediate NO-TRADE regardless of average.
+// Dimensions: emotional, confidence, physical, external, focus, fomo, loss_adapt
+const PSYCH_QUESTIONS = [
+  // ===== EMOTIONAL =====
+  { id:'em1', dim:'emotional', q:'אם המסחר שלך היום היה מזג אוויר, מה היה?',
+    opt:[{t:'☀️ שמש זורחת, אופק צלול',s:1},{t:'🌤 מעונן חלקית',s:4},{t:'⛈ סערה, רואה רק 2 מטר קדימה',s:8},{t:'🌫 ערפל, לא יודע איפה אני',s:9}]},
+  { id:'em2', dim:'emotional', q:'אתה מרגיש עכשיו בגוף יותר כמו...',
+    opt:[{t:'🧘 בודהיסט במדיטציה',s:1},{t:'🚗 נהג לפני נסיעה',s:3},{t:'🥊 מתאגרף רגע לפני הגונג',s:7},{t:'🔥 חוט חשמל חשוף',s:10,redFlag:true}]},
+  { id:'em3', dim:'emotional', q:'אם מישהו עכשיו היה אומר לך משהו שנשמע לך שטותי, היית...',
+    opt:[{t:'צוחק ועובר הלאה',s:1},{t:'מסביר בסבלנות',s:3},{t:'מרגיש דקירה, אבל שותק',s:6},{t:'מתפוצץ עליו',s:9}]},
+  { id:'em4', dim:'emotional', q:'דמיין שאתה מכונית. מה המנוע עושה עכשיו?',
+    opt:[{t:'מנוע שקט ברלנטי',s:1},{t:'רועם בהילוך 2',s:4},{t:'רועש באדום של RPM',s:8},{t:'מכונית כבויה, בסוללה נגמרה',s:7}]},
+  { id:'em5', dim:'emotional', q:'מה הרגש הכי חזק שהיה לך ב-3 שעות האחרונות?',
+    opt:[{t:'שלווה / ריכוז',s:1},{t:'התרגשות קלה',s:3},{t:'תסכול/חוסר סבלנות',s:7},{t:'כעס / עלבון',s:9}]},
+  { id:'em6', dim:'emotional', q:'מתי בפעם האחרונה צחקת בכנות היום?',
+    opt:[{t:'בשעה האחרונה',s:1},{t:'בבוקר',s:3},{t:'אתמול',s:6},{t:'לא זוכר / לא היה מצחיק',s:8}]},
+  { id:'em7', dim:'emotional', q:'אם היית צריך לצייר את מצב הרוח שלך עכשיו בצבע אחד:',
+    opt:[{t:'🟢 ירוק רגוע',s:1},{t:'🔵 כחול אבל חי',s:3},{t:'🟠 כתום של חיכוך',s:7},{t:'🔴 אדום של סערה',s:10,redFlag:true}]},
+  { id:'em8', dim:'emotional', q:'כשאתה מסתכל על המחיר נע — מה הוא מרגיש?',
+    opt:[{t:'כמו גלים של ים — מתבונן',s:1},{t:'כמו מספרים זורמים',s:3},{t:'כמו ניסיון להרגיז אותי',s:9,redFlag:true},{t:'כמו הזדמנות שבורחת',s:7}]},
+  { id:'em9', dim:'emotional', q:'אם היה לך 10 דקות של ריקון ראש עכשיו — היית...',
+    opt:[{t:'יושב בשקט, נושם',s:1},{t:'הולך לקפה',s:3},{t:'בודק טלפון/הודעות',s:5},{t:'חוזר לגרף כי חייב לראות',s:9}]},
+  { id:'em10', dim:'emotional', q:'איך אתה מתאר את התגובה שלך לירידה פתאומית במחיר?',
+    opt:[{t:'מתבונן, לומד',s:1},{t:'מעריך מחדש',s:3},{t:'מרגיש דחיפות',s:7},{t:'קופץ/נלחץ מיד',s:9}]},
+  { id:'em11', dim:'emotional', q:'כמה פעמים חשבת על המסחר ברגעים "לא רלוונטיים" (מקלחת, נהיגה, שינה)?',
+    opt:[{t:'פעם או פחות',s:1},{t:'2-3 פעמים',s:4},{t:'מתעורר ראשון בבוקר עם זה',s:7},{t:'כל הזמן, לא מצליח לנתק',s:10,redFlag:true}]},
+  { id:'em12', dim:'emotional', q:'אם היית צריך לבחור מוזיקה לרקע עכשיו:',
+    opt:[{t:'🎷 ג\'אז רגוע',s:1},{t:'🎧 אלקטרונית ממוקדת',s:3},{t:'🤘 רוק כבד להגבר',s:6},{t:'🎧 כבר כלום, רעש בראש',s:8}]},
+
+  // ===== CONFIDENCE =====
+  { id:'cf1', dim:'confidence', q:'אם הייתי שואל אותך "איפה המחיר יהיה בעוד שעה?" — אתה היית עונה...',
+    opt:[{t:'אין לי מושג, זה אקראי',s:1},{t:'כיוון כללי אבל לא ממש',s:3},{t:'די בטוח איפה',s:7},{t:'יודע בוודאות',s:10,redFlag:true}]},
+  { id:'cf2', dim:'confidence', q:'כמה פעמים חשבת היום "הסט-אפ הזה בטוח יעבוד"?',
+    opt:[{t:'אף פעם',s:1},{t:'פעם אחת, רגילה',s:3},{t:'כמה פעמים',s:6},{t:'כמעט על כל סט-אפ',s:9}]},
+  { id:'cf3', dim:'confidence', q:'מתי בפעם האחרונה טעית באופן ברור (בכלל, לא רק במסחר) והודית בזה?',
+    opt:[{t:'השבוע',s:1},{t:'בחודש האחרון',s:3},{t:'אני בדר"כ לא טועה',s:9,redFlag:true},{t:'לא זוכר',s:7}]},
+  { id:'cf4', dim:'confidence', q:'מישהו טוען שאתה טועה בניתוח שלך. התגובה שלך בראש:',
+    opt:[{t:'מעניין, אולי הוא צודק',s:1},{t:'אני אבדוק שוב',s:3},{t:'הוא לא מבין',s:7},{t:'אני יודע יותר טוב ממנו',s:9}]},
+  { id:'cf5', dim:'confidence', q:'אחרי 3 טריידים מנצחים ברצף, מה אתה חושב?',
+    opt:[{t:'מזל, גודל אותו הבא',s:2},{t:'עובד טוב, ממשיך',s:3},{t:'אני בזרימה, אפשר גדול יותר',s:8},{t:'אני יכול להרשות לעצמי יותר סיכון',s:10,redFlag:true}]},
+  { id:'cf6', dim:'confidence', q:'אם רואה סט-אפ "בטוח" — הכי מפתה לך:',
+    opt:[{t:'להישאר עם הגודל הרגיל',s:1},{t:'להוסיף קצת',s:4},{t:'להכפיל',s:9,redFlag:true},{t:'ללכת all-in',s:10,redFlag:true}]},
+  { id:'cf7', dim:'confidence', q:'איך אתה מגדיר את עצמך בשוק עכשיו?',
+    opt:[{t:'תלמיד שלומד כל יום',s:1},{t:'בעל ניסיון בונה',s:3},{t:'די יודע מה אני עושה',s:6},{t:'מכיר את המשחק טוב מרוב',s:8}]},
+  { id:'cf8', dim:'confidence', q:'כמה פעמים השוק "הפתיע" אותך בשבוע האחרון?',
+    opt:[{t:'הרבה — זה תמיד מפתיע',s:2},{t:'פה ושם',s:4},{t:'פעם אחת',s:6},{t:'אף פעם, חזיתי הכל',s:9,redFlag:true}]},
+  { id:'cf9', dim:'confidence', q:'אם היית צריך לתת ציון להרגשת הביטחון שלך מ-0-10:',
+    opt:[{t:'5 — ממוצע, רואה הכל',s:1},{t:'7 — מרגיש טוב',s:3},{t:'9 — חזק מאוד',s:7},{t:'10 — בלתי מנוצח',s:10,redFlag:true}]},
+  { id:'cf10', dim:'confidence', q:'מישהו סוחר שאתה מכבד אומר שהסט-אפ שלך לא יעבוד. אתה...',
+    opt:[{t:'מקשיב, בודק מחדש',s:1},{t:'שומר ברקע, ממשיך',s:3},{t:'מתעלם, אני יודע מה אני רואה',s:7},{t:'מעצבן אותי שהוא לא מבין',s:9}]},
+  { id:'cf11', dim:'confidence', q:'אם היית תוקף טריידר חדש, מה היית מאחל לו?',
+    opt:[{t:'לדעת כמה הוא לא יודע',s:1},{t:'סבלנות וענווה',s:2},{t:'כסף מהר',s:7},{t:'ביטחון כדי להיכנס גדול',s:9}]},
+
+  // ===== PHYSICAL (indirect) =====
+  { id:'ph1', dim:'physical', q:'אם הגוף שלך היה בניין — באיזה קומה אתה עכשיו?',
+    opt:[{t:'קומה גבוהה, נוף פתוח',s:1},{t:'אמצע הבניין, בסדר',s:3},{t:'מרתף, חשוך קצת',s:7},{t:'חפירה מתחת למרתף',s:10,redFlag:true}]},
+  { id:'ph2', dim:'physical', q:'אם מישהו היה דוחף אותך קלות עכשיו — איך הגוף היה מגיב?',
+    opt:[{t:'יציב, חוזר למקום',s:1},{t:'קצת מתנדנד',s:3},{t:'נופל בקלות',s:7},{t:'מתפוצץ מכעס',s:9}]},
+  { id:'ph3', dim:'physical', q:'כמה קפה/אנרגיה היה לך ב-6 שעות האחרונות?',
+    opt:[{t:'כלום / תה',s:2},{t:'כוס אחת',s:3},{t:'2-3 כוסות',s:5},{t:'4+ / משקה אנרגיה',s:9,redFlag:true}]},
+  { id:'ph4', dim:'physical', q:'מתי בפעם האחרונה אכלת ארוחה אמיתית (לא חטיף)?',
+    opt:[{t:'תוך השעתיים האחרונות',s:1},{t:'לפני 3-5 שעות',s:4},{t:'הבוקר',s:7},{t:'לא זוכר / לא אכלתי טוב היום',s:9,redFlag:true}]},
+  { id:'ph5', dim:'physical', q:'אם עכשיו היית צריך לרוץ 400 מטר — איך היית מרגיש?',
+    opt:[{t:'יוצא לרוץ בלי בעיה',s:1},{t:'מתחמם קצת ואז בסדר',s:3},{t:'מתקשה, אבל סיים',s:6},{t:'בחיים לא, אני גמור',s:9}]},
+  { id:'ph6', dim:'physical', q:'ההרגשה בעיניים שלך עכשיו:',
+    opt:[{t:'צלולות, חדות',s:1},{t:'בסדר',s:3},{t:'קצת צורבות / מתעייפות',s:6},{t:'שורפות מהמסך',s:9}]},
+  { id:'ph7', dim:'physical', q:'אם הייתי אומר לך "בוא נדחה את המסחר ב-24 שעות" — הגוף היה...',
+    opt:[{t:'לא משנה, אני בסדר עכשיו',s:1},{t:'כן, מתח קל של ציפייה',s:4},{t:'הקלה אמיתית',s:8},{t:'מתפרק, חייב עכשיו',s:10,redFlag:true}]},
+  { id:'ph8', dim:'physical', q:'אתה שם לב לנשימה שלך עכשיו — איך היא?',
+    opt:[{t:'עמוקה ובטנית',s:1},{t:'רגילה, לא חשבתי',s:3},{t:'קצת רדודה בחזה',s:6},{t:'תכופה, אני לא ממש נושם',s:9}]},
+  { id:'ph9', dim:'physical', q:'מה אתה מרגיש בלסת שלך?',
+    opt:[{t:'רפויה',s:1},{t:'רגילה',s:3},{t:'חוששת קצת',s:7},{t:'חרוקה / כואבת',s:9}]},
+  { id:'ph10', dim:'physical', q:'כמה שעות שינה טובה היה לך הלילה?',
+    opt:[{t:'7+ שעות רצופות',s:1},{t:'6-7, רגיל',s:3},{t:'5-6 או קטוע',s:7},{t:'פחות מ-5 / כמעט לא',s:10,redFlag:true}]},
+  { id:'ph11', dim:'physical', q:'שתית אלכוהול ב-12 שעות האחרונות?',
+    opt:[{t:'לא',s:0},{t:'כוס יין עם אוכל',s:4},{t:'2-3 כוסיות',s:9,redFlag:true},{t:'יותר מזה',s:10,redFlag:true}]},
+  { id:'ph12', dim:'physical', q:'אם היית צריך לצייר את רמת האנרגיה שלך כגרף של היום:',
+    opt:[{t:'עולה בעקביות',s:1},{t:'יציב',s:3},{t:'מתחיל להתנודד',s:6},{t:'יורד חזק',s:9}]},
+
+  // ===== EXTERNAL PRESSURES =====
+  { id:'ex1', dim:'external', q:'בפעם האחרונה שדיברת עם מישהו קרוב, איך הייתה האינטראקציה?',
+    opt:[{t:'חמה וקלה',s:1},{t:'רגילה',s:3},{t:'מתוחה',s:7},{t:'ריב / עלבון פתוח',s:10,redFlag:true}]},
+  { id:'ex2', dim:'external', q:'כמה הודעות של "דחוף" חיכו לך הבוקר?',
+    opt:[{t:'כלום',s:1},{t:'1-2 שולי',s:3},{t:'כמה שצריך לטפל',s:6},{t:'מלא, לחץ אמיתי',s:9}]},
+  { id:'ex3', dim:'external', q:'יש משהו ספציפי בלוח הזמנים שלך היום שגורם לך לחץ?',
+    opt:[{t:'יום פנוי',s:1},{t:'פגישה אחת מאוחר יותר',s:3},{t:'כמה דברים דחוסים',s:6},{t:'יום בלתי אפשרי',s:9}]},
+  { id:'ex4', dim:'external', q:'בכל הנוגע לכסף/חשבונות — איך אתה מרגיש?',
+    opt:[{t:'יציב, אין לחץ',s:1},{t:'דברים בשליטה',s:3},{t:'מרגיש לחץ כספי',s:7},{t:'חייב להרוויח היום בגלל X',s:10,redFlag:true}]},
+  { id:'ex5', dim:'external', q:'יש מישהו שאתה חייב לו דיווח/הסבר על המסחר שלך?',
+    opt:[{t:'לא, אני מחליט לעצמי',s:1},{t:'אחד שתומך',s:3},{t:'מישהו ששופט אותי',s:7},{t:'כמה אנשים לחוצים',s:9}]},
+  { id:'ex6', dim:'external', q:'אם היית פותח כרגע את הטלפון, הודעה סבירה שהיית רואה היא:',
+    opt:[{t:'כלום מיוחד',s:1},{t:'משהו חיובי',s:2},{t:'תזכורת לדבר שלא טיפלת בו',s:6},{t:'משהו שהיה מרגיז אותי מאוד',s:9}]},
+  { id:'ex7', dim:'external', q:'בבית/בעבודה — יש משהו "תלוי באוויר" שלא נפתר?',
+    opt:[{t:'לא, הכל סגור',s:1},{t:'דברים קטנים',s:3},{t:'דבר אחד גדול שחונק',s:8},{t:'הרבה דברים לא פתורים',s:9}]},
+  { id:'ex8', dim:'external', q:'כמה פעמים חשבת על בן/בת זוג/משפחה בחצי שעה האחרונה?',
+    opt:[{t:'אפס, מרוכז',s:1},{t:'פעם אחת רגועה',s:3},{t:'כמה פעמים עם דאגה',s:7},{t:'כל הזמן, לא יוצא מהראש',s:9}]},
+  { id:'ex9', dim:'external', q:'אתה מרגיש לחוץ מגורם חיצוני לסיים את המסחר "מהר"?',
+    opt:[{t:'לא, יש לי זמן',s:1},{t:'קצת, אבל בסדר',s:3},{t:'כן, מישהו/משהו מחכה',s:7},{t:'חייב לסיים בחצי שעה',s:9}]},
+  { id:'ex10', dim:'external', q:'משהו קרה היום שהרגיז אותך (לא קשור למסחר)?',
+    opt:[{t:'לא, יום רגיל',s:1},{t:'דבר קטן, עברתי',s:3},{t:'כן, עדיין מתגלגל',s:7},{t:'כן, עצבני עד הסוף',s:10,redFlag:true}]},
+
+  // ===== FOCUS =====
+  { id:'fc1', dim:'focus', q:'אם עכשיו הייתי מבקש ממך לזכור 5 מספרים ברצף — איך זה היה?',
+    opt:[{t:'קל, מרוכז',s:1},{t:'בסדר',s:3},{t:'מתקשה קצת',s:6},{t:'קשה, הראש עסוק',s:9}]},
+  { id:'fc2', dim:'focus', q:'באיזו תדירות הסתכלת בטלפון ב-30 דקות האחרונות?',
+    opt:[{t:'כמעט לא',s:1},{t:'פעם או שתיים',s:3},{t:'כל כמה דקות',s:7},{t:'כמעט נון-סטופ',s:9}]},
+  { id:'fc3', dim:'focus', q:'כמה טאבים פתוחים לך בדפדפן?',
+    opt:[{t:'מתחת ל-5',s:1},{t:'5-15',s:3},{t:'15-30',s:5},{t:'30+ / לא יכול לספור',s:8}]},
+  { id:'fc4', dim:'focus', q:'כשאתה קורא משפט עכשיו — הראש שלך:',
+    opt:[{t:'קולט כל מילה',s:1},{t:'קולט את הרעיון',s:3},{t:'צריך לקרוא שוב לפעמים',s:6},{t:'מרחף, לא קורא באמת',s:9}]},
+  { id:'fc5', dim:'focus', q:'אם הייתי נותן לך משימה פשוטה שלוקחת 20 דקות ללא הפרעות, היית...',
+    opt:[{t:'מסיים בקלות',s:1},{t:'נדרש לריכוז אבל מסיים',s:3},{t:'קופץ מהמסך כמה פעמים',s:7},{t:'כמעט בלתי אפשרי כרגע',s:9}]},
+  { id:'fc6', dim:'focus', q:'אתה חש שהתמקדות עכשיו היא יותר כמו...',
+    opt:[{t:'קרן לייזר דקה',s:1},{t:'פנס טוב',s:3},{t:'אור חדר כללי',s:6},{t:'נורת לילה דועכת',s:9}]},
+  { id:'fc7', dim:'focus', q:'מה המחשבה שהכי מפריעה לך ברקע עכשיו?',
+    opt:[{t:'אין מחשבה כזו',s:1},{t:'משהו קטן שאחשוב עליו אחר כך',s:3},{t:'דבר שחוזר לי',s:7},{t:'כמה דברים מתחרים לתשומת לב',s:9}]},
+  { id:'fc8', dim:'focus', q:'כמה שירים או פודקאסטים האזנת ב-24 שעות האחרונות?',
+    opt:[{t:'מעט, רוב הזמן בשקט',s:2},{t:'כמה, איזון טוב',s:3},{t:'כל הזמן עם רקע',s:6},{t:'בלתי אפשרי בשקט',s:8}]},
+  { id:'fc9', dim:'focus', q:'אם עכשיו הייתי מכבה את המסך — מה היית מרגיש?',
+    opt:[{t:'הקלה טובה',s:2},{t:'אוקיי, אפשר',s:3},{t:'אי נוחות קלה',s:6},{t:'חרדה, חייב לראות',s:10,redFlag:true}]},
+  { id:'fc10', dim:'focus', q:'כמה פעמים בחצי שעה האחרונה חזרת לסרטון/משהו שלא קשור למסחר?',
+    opt:[{t:'אפס',s:1},{t:'פעם',s:3},{t:'2-3',s:6},{t:'יותר, קשה לספור',s:9}]},
+
+  // ===== FOMO =====
+  { id:'fo1', dim:'fomo', q:'אם המחיר רץ לכיוון שלך בלי שאתה בפוזיציה — התחושה היא:',
+    opt:[{t:'בסדר, יהיו עוד הזדמנויות',s:1},{t:'קצת מרגיז, אבל',s:3},{t:'חייב להיכנס עכשיו',s:8},{t:'רודף, חייב לפספס',s:10,redFlag:true}]},
+  { id:'fo2', dim:'fomo', q:'אתה מרגיש שאתה "חייב לעשות משהו היום"?',
+    opt:[{t:'לא, אפשר יום בלי טרייד',s:1},{t:'רצוי אבל לא חייב',s:4},{t:'כן, לא שלם בלי זה',s:8},{t:'ממש לא יכול לסבול יום בלי',s:10,redFlag:true}]},
+  { id:'fo3', dim:'fomo', q:'הפעם האחרונה שפספסת תנועה גדולה — איך הרגשת?',
+    opt:[{t:'קצת פיספוס, המשכתי',s:1},{t:'התאכזבתי אבל עברתי',s:3},{t:'חשבתי על זה כמה ימים',s:7},{t:'עדיין חושב וכועס',s:9}]},
+  { id:'fo4', dim:'fomo', q:'אתה בפוזיציה טובה, מרוויח. המחיר מתחיל להתלבט. אתה חושב:',
+    opt:[{t:'לחכות לסימן יציאה',s:1},{t:'להזיז סטופ ל-break-even',s:2},{t:'לקחת רווח חלקי',s:3},{t:'להוסיף גודל לרווחים',s:9,redFlag:true}]},
+  { id:'fo5', dim:'fomo', q:'כשאתה מסתכל על רשימת הטריידים של היום/אתמול — אתה חושב:',
+    opt:[{t:'תהליך טוב',s:1},{t:'כמה טוב, כמה פחות',s:3},{t:'הייתי צריך יותר מהטובים',s:7},{t:'איבדתי כסף על ההיסוס',s:9}]},
+  { id:'fo6', dim:'fomo', q:'אם אדם אחר היה מספר לך שעשה 10% היום, מה היית חושב?',
+    opt:[{t:'יופי לו',s:1},{t:'מעניין, אלמד מזה',s:3},{t:'מרגיש פחות אחרי זה',s:7},{t:'חייב גם אני כזה היום',s:9}]},
+  { id:'fo7', dim:'fomo', q:'מה היית עושה אם הסט-אפ שלך לא מגיע ב-2 שעות?',
+    opt:[{t:'מחכה, זאת הסבלנות',s:1},{t:'בודק אפשרויות',s:3},{t:'נכנס בסט-אפ פחות טוב',s:8},{t:'ממציא סט-אפ "כמעט" מתאים',s:10,redFlag:true}]},
+  { id:'fo8', dim:'fomo', q:'אם בודק את החשבון שלך — איזה מספר הכי תפס אותך בעין?',
+    opt:[{t:'יתרה כוללת',s:2},{t:'סטטיסטיקה של השבוע',s:3},{t:'כמה טריידים עשיתי',s:6},{t:'מה הקולגות שלי עשו',s:8}]},
+  { id:'fo9', dim:'fomo', q:'הפעם האחרונה שלקחת יום חופש מלא ללא מסחר הייתה:',
+    opt:[{t:'השבוע',s:1},{t:'לפני שבועיים',s:3},{t:'לפני חודש+',s:7},{t:'לא זוכר',s:9}]},
+  { id:'fo10', dim:'fomo', q:'מה אתה מרגיש כשאתה רואה סוחר אחר עושה טרייד מוצלח:',
+    opt:[{t:'שמח לו',s:1},{t:'לומד מהתהליך שלו',s:3},{t:'כועס על עצמי שלא ראיתי',s:7},{t:'חייב לעשות משהו עכשיו',s:9}]},
+
+  // ===== LOSS ADAPTATION =====
+  { id:'la1', dim:'loss_adapt', q:'ההפסד האחרון שלך — איך זה יושב עליך?',
+    opt:[{t:'מעובד, הבנתי למה',s:1},{t:'מקבל, לא מעכב',s:3},{t:'עדיין חוזר אלי',s:7},{t:'חייב להחזיר אותו היום',s:10,redFlag:true}]},
+  { id:'la2', dim:'loss_adapt', q:'אם הייתי שואל אותך "מה למדת מההפסד האחרון?" — התשובה:',
+    opt:[{t:'יש לי לקח ספציפי',s:1},{t:'כן, משהו כללי',s:4},{t:'לא ממש, זה היה מזל',s:7},{t:'לא ההפסד שלי, זה השוק',s:10,redFlag:true}]},
+  { id:'la3', dim:'loss_adapt', q:'איך אתה מסתכל על טרייד ירוק שהופך לאדום?',
+    opt:[{t:'חלק מהתוחלת',s:1},{t:'מתסכל אבל רגיל',s:4},{t:'מרגיש כאב בבטן',s:7},{t:'לא אתן לזה לקרות שוב',s:9}]},
+  { id:'la4', dim:'loss_adapt', q:'אם אתה בפוזיציה מפסידה — רוב הזמן אתה:',
+    opt:[{t:'יוצא לפי הסטופ המתוכנן',s:1},{t:'יוצא קרוב לסטופ',s:3},{t:'מזיז את הסטופ קצת',s:9,redFlag:true},{t:'מחזיק ומתפלל להחזרה',s:10,redFlag:true}]},
+  { id:'la5', dim:'loss_adapt', q:'איך היית מסכם את החודש שלך למישהו?',
+    opt:[{t:'מספר בכנות גם על ההפסדים',s:1},{t:'מתמקד בגדולים',s:3},{t:'מדלג על ההפסדים',s:7},{t:'לא אוהב לדבר על זה',s:9}]},
+  { id:'la6', dim:'loss_adapt', q:'בסוף יום מפסיד, מה הדבר הראשון שאתה רוצה לעשות?',
+    opt:[{t:'לנתח ולסגור',s:1},{t:'לעשות הפסקה אמיתית',s:3},{t:'לחזור מחר ולהרוויח חזק',s:8},{t:'לפתוח שוב עכשיו ולהחזיר',s:10,redFlag:true}]},
+  { id:'la7', dim:'loss_adapt', q:'האמונה הכי חזקה שלך על הפסדים היא:',
+    opt:[{t:'חלק בלתי נפרד מהעסק',s:1},{t:'אפשר למזער אותם עם תהליך',s:2},{t:'מישהו טוב לא מפסיד הרבה',s:8},{t:'הפסד = כישלון אישי',s:10,redFlag:true}]},
+  { id:'la8', dim:'loss_adapt', q:'הפעם האחרונה ששברת כלל של עצמך — הייתה לפני:',
+    opt:[{t:'חודש+',s:1},{t:'שבוע',s:4},{t:'אתמול',s:7},{t:'היום, כבר שברתי',s:10,redFlag:true}]},
+  { id:'la9', dim:'loss_adapt', q:'איך אתה מגיב לרצף של 3 הפסדים קטנים?',
+    opt:[{t:'עוצר, מתפעל, חוזר',s:1},{t:'לוקח הפסקה קצרה',s:3},{t:'ממשיך עם תוכנית',s:5},{t:'מגדיל כדי להחזיר',s:10,redFlag:true}]},
+  { id:'la10', dim:'loss_adapt', q:'אם היית צריך לבחור משפט שמתאר אותך השבוע:',
+    opt:[{t:'"עובד לפי תהליך"',s:1},{t:'"יש עליות וירידות"',s:3},{t:'"מתוסכל מהתוצאות"',s:7},{t:'"חייב לפרוץ היום"',s:9}]},
+];
+
+const DIM_LABELS = {
+  emotional: 'רגשי',
+  confidence: 'ביטחון',
+  physical: 'פיזי',
+  external: 'חיצוני',
+  focus: 'פוקוס',
+  fomo: 'FOMO',
+  loss_adapt: 'אובדן',
+};
+const DIMENSIONS = Object.keys(DIM_LABELS);
+
+let _psychState = null; // { questions: [...], answers: [], idx: 0 }
+
+// Load today's check-in (if done) — structure: {score: 0-10, dimScores: {...}, redFlag: bool, timestamp: iso, answers: [{qid, oi, score}] }
+function getPsychCheckin() {
+  return LS.get('dt_psych_' + todayKey(), null);
+}
+// Returns recently-asked question IDs from the last 14 days
+function getRecentQuestionIds() {
+  const recent = new Set();
+  const now = Date.now();
+  for (let i = 0; i < 14; i++) {
+    const d = new Date(now - i * 86400000).toISOString().slice(0, 10);
+    const c = LS.get('dt_psych_' + d, null);
+    if (c && c.answers) c.answers.forEach(a => recent.add(a.qid));
   }
-  if (todaySuds === null) {
-    $('sudsStatus').innerHTML = '<span style="color:var(--warn)">לא סומן היום</span>';
+  return recent;
+}
+function pickTodaysQuestions() {
+  const recent = getRecentQuestionIds();
+  const picks = [];
+  for (const dim of DIMENSIONS) {
+    const pool = PSYCH_QUESTIONS.filter(q => q.dim === dim);
+    const fresh = pool.filter(q => !recent.has(q.id));
+    const chosen = (fresh.length > 0 ? fresh : pool)[Math.floor(Math.random() * (fresh.length > 0 ? fresh.length : pool.length))];
+    picks.push(chosen);
+  }
+  // Shuffle so dimensions aren't in a predictable order
+  for (let i = picks.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [picks[i], picks[j]] = [picks[j], picks[i]];
+  }
+  return picks;
+}
+
+function startPsychCheckin() {
+  _psychState = { questions: pickTodaysQuestions(), answers: [], idx: 0 };
+  $('psychModal').style.display = 'block';
+  renderPsychQuestion();
+}
+function closePsychCheckin() {
+  $('psychModal').style.display = 'none';
+  _psychState = null;
+}
+function renderPsychQuestion() {
+  if (!_psychState) return;
+  const { questions, idx } = _psychState;
+  if (idx >= questions.length) { finishPsychCheckin(); return; }
+  const q = questions[idx];
+  $('psychProgress').textContent = `שאלה ${idx + 1} מתוך ${questions.length} · ${DIM_LABELS[q.dim]}`;
+  $('psychBody').innerHTML = `
+    <div style="font-size:16px;font-weight:600;line-height:1.5;margin-bottom:18px;">${q.q}</div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      ${q.opt.map((o, i) => `
+        <button onclick="answerPsych(${i})" style="padding:14px 16px;background:var(--bg-base);border:1px solid var(--border);color:var(--text);font-family:inherit;font-size:14px;text-align:right;cursor:pointer;transition:all 0.15s;border-radius:0;" onmouseover="this.style.borderColor='var(--accent)';this.style.background='rgba(255,140,0,0.05)';" onmouseout="this.style.borderColor='var(--border)';this.style.background='var(--bg-base)';">
+          ${o.t}
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+function answerPsych(optionIdx) {
+  if (!_psychState) return;
+  const q = _psychState.questions[_psychState.idx];
+  const o = q.opt[optionIdx];
+  _psychState.answers.push({ qid: q.id, dim: q.dim, oi: optionIdx, score: o.s, redFlag: !!o.redFlag });
+  _psychState.idx++;
+  renderPsychQuestion();
+}
+function finishPsychCheckin() {
+  const { answers } = _psychState;
+  const redFlag = answers.some(a => a.redFlag);
+  const avg = answers.reduce((s, a) => s + a.score, 0) / answers.length;
+  const score = redFlag ? 10 : Math.round(avg);
+  // Per-dimension scores
+  const dimScores = {};
+  for (const dim of DIMENSIONS) {
+    const a = answers.find(x => x.dim === dim);
+    if (a) dimScores[dim] = a.score;
+  }
+  const record = {
+    score, dimScores, redFlag,
+    timestamp: new Date().toISOString(),
+    answers: answers.map(a => ({ qid: a.qid, oi: a.oi, score: a.score, redFlag: a.redFlag })),
+  };
+  LS.set('dt_psych_' + todayKey(), record);
+  // Keep SUDS-compatible value so existing gates keep working
+  localStorage.setItem('dt_suds_' + todayKey(), JSON.stringify(score));
+  showPsychResult(record);
+}
+function showPsychResult(r) {
+  const ok = r.score <= settings.sudsMax;
+  const color = r.score <= 3 ? 'var(--profit)' : r.score <= 6 ? 'var(--warn)' : 'var(--loss)';
+  const verdict = r.redFlag
+    ? '🚫 דגל אדום — NO TRADE'
+    : ok ? '✅ כשירות רגשית תקינה' : '⚠️ מעל הסף — לא מומלץ לסחור';
+  const redFlagNote = r.redFlag
+    ? `<div style="margin-top:10px;padding:10px 12px;background:rgba(255,71,87,0.1);border:1px solid var(--loss);color:var(--loss);font-size:12px;">אחת מהתשובות שלך סימנה דגל אדום אוטומטי (שינה פחות מ-5 שעות, אלכוהול, לחץ כספי קריטי, או תגובה קיצונית). היום לא יום לסחור בו.</div>`
+    : '';
+  const dimBars = DIMENSIONS.map(dim => {
+    const s = r.dimScores[dim] ?? 0;
+    const dimColor = s <= 3 ? '#10B981' : s <= 6 ? '#F59E0B' : '#FF4757';
+    return `<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:11px;">
+      <div style="min-width:60px;text-align:left;font-family:var(--mono);color:var(--text-muted);">${DIM_LABELS[dim]}</div>
+      <div style="flex:1;background:var(--bg-base);height:16px;position:relative;">
+        <div style="height:100%;background:${dimColor};width:${s*10}%;"></div>
+      </div>
+      <div style="min-width:24px;font-family:var(--mono);color:${dimColor};font-weight:700;">${s}</div>
+    </div>`;
+  }).join('');
+  $('psychBody').innerHTML = `
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-bottom:6px;">ציון סופי</div>
+      <div style="font-family:var(--mono);font-size:56px;font-weight:700;color:${color};line-height:1;">${r.score}<span style="font-size:24px;color:var(--text-muted);">/10</span></div>
+      <div style="margin-top:10px;font-weight:600;color:${color};">${verdict}</div>
+      ${redFlagNote}
+    </div>
+    <div style="margin-bottom:16px;">
+      <div style="font-family:var(--mono);font-size:11px;color:var(--text-muted);margin-bottom:8px;">פירוט לפי מימד:</div>
+      ${dimBars}
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn" style="flex:1;background:var(--accent);color:#000;border:none;" onclick="closePsychCheckin();renderPsychCard();">סגור</button>
+    </div>
+  `;
+  $('psychProgress').textContent = 'הושלם';
+}
+
+function renderPsychCard() {
+  const area = $('psychCheckInArea');
+  const today = getPsychCheckin();
+  if (!today) {
+    area.innerHTML = `
+      <button onclick="startPsychCheckin()" style="width:100%;padding:18px;background:linear-gradient(135deg, rgba(139,92,246,0.15), rgba(139,92,246,0.05));border:1px solid #8B5CF6;color:#A78BFA;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;">
+        🧠 התחל צ'ק-אין פסיכולוגי · 7 שאלות (90 שניות)
+      </button>
+      <div style="margin-top:8px;font-size:11px;color:var(--text-muted);text-align:center;">עדיין לא בוצע היום</div>
+    `;
+    $('sudsStatus').innerHTML = '<span style="color:var(--warn)">לא בוצע היום</span>';
     $('kpiSUDS').textContent = '—';
-    $('kpiSUDSSub').textContent = 'לא סומן היום';
+    $('kpiSUDSSub').textContent = 'לא בוצע';
   } else {
-    const ok = todaySuds <= settings.sudsMax;
+    const ok = today.score <= settings.sudsMax;
+    const color = today.score <= 3 ? 'var(--profit)' : today.score <= 6 ? 'var(--warn)' : 'var(--loss)';
+    const verdict = today.redFlag ? '🚫 דגל אדום' : ok ? '✅ כשיר' : '⚠️ מעל הסף';
+    const t = new Date(today.timestamp);
+    const dimBars = DIMENSIONS.map(dim => {
+      const s = today.dimScores[dim] ?? 0;
+      const dimColor = s <= 3 ? '#10B981' : s <= 6 ? '#F59E0B' : '#FF4757';
+      return `<div style="display:flex;align-items:center;gap:6px;font-size:10px;">
+        <div style="min-width:50px;text-align:left;font-family:var(--mono);color:var(--text-muted);">${DIM_LABELS[dim]}</div>
+        <div style="flex:1;background:var(--bg-base);height:10px;position:relative;">
+          <div style="height:100%;background:${dimColor};width:${s*10}%;"></div>
+        </div>
+        <div style="min-width:18px;font-family:var(--mono);color:${dimColor};font-weight:700;text-align:left;">${s}</div>
+      </div>`;
+    }).join('');
+    area.innerHTML = `
+      <div style="display:flex;gap:16px;align-items:center;">
+        <div style="text-align:center;min-width:90px;">
+          <div style="font-family:var(--mono);font-size:36px;font-weight:700;color:${color};line-height:1;">${today.score}<span style="font-size:14px;color:var(--text-muted);">/10</span></div>
+          <div style="font-size:11px;color:${color};font-weight:600;margin-top:2px;">${verdict}</div>
+          <div style="font-size:10px;color:var(--text-muted);margin-top:2px;">${il_hhmm(t)}</div>
+        </div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:3px;">${dimBars}</div>
+        <button class="btn" onclick="startPsychCheckin()" style="padding:6px 10px;font-size:11px;">🔄 מחדש</button>
+      </div>
+    `;
     $('sudsStatus').innerHTML = ok
-      ? `<span style="color:var(--profit)">סומן · ${todaySuds}/10</span>`
-      : `<span style="color:var(--loss)">מעל הסף! ${todaySuds}/10</span>`;
-    $('kpiSUDS').textContent = todaySuds;
+      ? `<span style="color:var(--profit)">✓ ${today.score}/10</span>`
+      : `<span style="color:var(--loss)">✗ ${today.score}/10</span>`;
+    $('kpiSUDS').textContent = today.score;
     $('kpiSUDS').className = 'kpi-value ' + (ok ? 'pnl-positive' : 'pnl-negative');
     $('kpiSUDSSub').textContent = ok ? `מתחת לסף ${settings.sudsMax} ✓` : `מעל הסף ${settings.sudsMax} ✗`;
   }
 }
-renderSUDS();
+renderPsychCard();
 
 // ===== TRADING WINDOWS =====
 function renderWindows() {
