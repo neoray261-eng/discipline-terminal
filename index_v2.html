@@ -2405,12 +2405,33 @@ function renderNewsNotifPanel() {
   if (state === 'unsupported') {
     panel.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">הדפדפן לא תומך בהתראות</div>';
   } else if (state === 'granted') {
-    panel.innerHTML = '<div style="color:var(--profit); font-size:12px;">🔔 התראות פעילות · תקבל התרעה 15/5/1 דק\' לפני כל אירוע High Impact</div>';
+    panel.innerHTML = `<div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div style="color:var(--profit); font-size:12px;">🔔 התראות פעילות · תקבל התרעה 15/5/1 דק' לפני כל אירוע חשיבות גבוהה</div>
+      <button class="btn" onclick="testNewsNotification()">🧪 בדיקה - שלח התראת דוגמה</button>
+    </div>`;
   } else if (state === 'denied') {
     panel.innerHTML = '<div style="color:var(--loss); font-size:12px;">🔕 התראות חסומות · להפעיל מחדש גש להגדרות הדפדפן ← פרטיות ← התראות</div>';
   } else {
     panel.innerHTML = '<button class="btn" style="background:var(--accent); color:#000; border:none;" onclick="requestNotifPermission()">🔔 הפעל התראות למחשב</button> <span style="color:var(--text-muted); font-size:12px; margin-right:10px;">תקבל התרעה 15, 5, ו-1 דקות לפני כל אירוע חשוב</span>';
   }
+}
+
+function testNewsNotification() {
+  if (getNotifState() !== 'granted') { alert('התראות לא פעילות'); return; }
+  // Fire 3 test notifications at 1s intervals - shows 15min / 5min / blackout flavors
+  const demos = [
+    { delay: 0, title:'🚨 דוח התעסוקה החודשי (NFP)', body:'דולר · בעוד 15 דק\'  ·  תחזית: +195K · קודם: +227K', important:false },
+    { delay: 2000, title:'🚨 מסיבת עיתונאים של הפד', body:'דולר · בעוד 5 דק\'  ·  תחזית: 4.25%', important:false },
+    { delay: 4000, title:'🚫 אינפלציה חודשית · פעיל כעת', body:'דולר · נעילת כניסה פעילה ל-5 דקות · תחזית: 0.3%', important:true },
+  ];
+  const icon = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" fill="%230A0A0A" stroke="%23FF8C00" stroke-width="2"/><rect x="6" y="20" width="4" height="6" fill="%23FF8C00"/><rect x="14" y="14" width="4" height="12" fill="%23FF8C00"/><rect x="22" y="7" width="4" height="19" fill="%23FF8C00"/></svg>';
+  demos.forEach(d => {
+    setTimeout(() => {
+      try {
+        new Notification(d.title, { body: d.body, icon, tag: 'test_' + Math.random(), requireInteraction: d.important });
+      } catch (e) { console.warn(e); }
+    }, d.delay);
+  });
 }
 function checkNewsNotifications() {
   if (getNotifState() !== 'granted') return;
