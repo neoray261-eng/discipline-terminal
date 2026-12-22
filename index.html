@@ -211,6 +211,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 .btn-danger { color: var(--loss); border-color: var(--loss); }
 .btn-primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .cmd-palette { display: none; position: fixed; top: 100px; left: 50%; transform: translateX(-50%); width: 520px; background: var(--bg-card); border: 1px solid var(--border-strong); z-index: 1000; box-shadow: 0 20px 60px rgba(0,0,0,0.8); }
 .cmd-palette.open { display: block; }
@@ -2271,6 +2272,7 @@ function calJumpTo(dateKey) {
 // ===== NEWS TAB =====
 // Via Cloudflare Worker (private repo + GitHub Action refreshes hourly)
 const NEWS_URL = 'https://trading-data-proxy.neoray-finance.workers.dev/news';
+const AI_URL  = 'https://trading-data-proxy.neoray-finance.workers.dev/ai-analyze';
 let _newsFilter = 'usd-today';
 let _newsData = [];
 let _newsLastFetch = 0;
@@ -2744,10 +2746,87 @@ function showEventInfo(eventIdx) {
     </div>
   `;
 
-  $('eventInfoBody').innerHTML = kpiRow + infoBlock + analysisBlock;
+  const aiBlock = `
+    <div id="aiAnalysisBlock" style="margin-top:14px;padding:14px;background:linear-gradient(135deg, rgba(139,92,246,0.08), rgba(139,92,246,0.02));border:1px solid #8B5CF6;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div style="font-size:13px;font-weight:700;color:#A78BFA;">🧠 ניתוח AI · Llama 3.3 70B</div>
+        <button id="aiAnalyzeBtn" class="btn" style="background:#8B5CF6;color:#fff;border:none;padding:6px 14px;font-weight:600;" onclick="runAiAnalysis(${eventIdx})">בקש ניתוח AI מתקדם</button>
+      </div>
+      <div id="aiAnalysisContent" style="font-size:12px;line-height:1.75;color:var(--text);min-height:20px;"></div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--text-muted);text-align:center;margin-top:8px;opacity:0.6;">AI חי · מתפעל דרך Cloudflare Workers AI · לא ייעוץ השקעות</div>
+    </div>
+  `;
+
+  $('eventInfoBody').innerHTML = kpiRow + infoBlock + analysisBlock + aiBlock;
   $('eventInfoModal').style.display = 'block';
+
+  // If we have a cached AI analysis for this exact event+forecast state, auto-show it
+  const cacheKey = `ai_${e.title}_${e.date}_${e.forecast||''}_${e.previous||''}`;
+  const cached = LS.get(cacheKey, null);
+  if (cached) {
+    $('aiAnalysisContent').innerHTML = formatAiText(cached);
+    const btn = $('aiAnalyzeBtn');
+    btn.textContent = '🔄 צור ניתוח מחדש';
+    btn.style.background = 'var(--bg-base)';
+    btn.style.color = '#A78BFA';
+    btn.style.border = '1px solid #8B5CF6';
+  }
 }
 function closeEventInfo() { $('eventInfoModal').style.display = 'none'; }
+
+function formatAiText(text) {
+  // Basic markdown-ish: **bold**, line breaks, numbered lists
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '<strong style="color:#A78BFA;">$1</strong>')
+    .replace(/\n\n/g, '</p><p style="margin-top:10px;">')
+    .replace(/\n/g, '<br>')
+    .replace(/^/, '<p>')
+    .replace(/$/, '</p>');
+}
+
+async function runAiAnalysis(eventIdx) {
+  const e = _newsData[eventIdx];
+  if (!e) return;
+  const tier = getRiskTier(e);
+  const cacheKey = `ai_${e.title}_${e.date}_${e.forecast||''}_${e.previous||''}`;
+  const btn = $('aiAnalyzeBtn');
+  const content = $('aiAnalysisContent');
+  btn.disabled = true;
+  btn.textContent = '⏳ מנתח...';
+  content.innerHTML = '<div style="color:var(--text-muted);font-size:12px;display:flex;align-items:center;gap:8px;"><span class="ai-spin" style="display:inline-block;width:14px;height:14px;border:2px solid #8B5CF6;border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;"></span>המודל חושב... בדר״כ 3-6 שניות</div>';
+  try {
+    const params = new URLSearchParams({
+      title: e.title,
+      country: e.country,
+      forecast: e.forecast || '',
+      previous: e.previous || '',
+      date: e.date,
+      tier: String(tier),
+    });
+    const r = await fetch(AI_URL + '?' + params.toString());
+    if (!r.ok) {
+      const t = await r.text();
+      throw new Error(`שגיאה ${r.status}: ${t.slice(0, 200)}`);
+    }
+    const data = await r.json();
+    if (!data.analysis) throw new Error('תשובה ריקה מהמודל');
+    LS.set(cacheKey, data.analysis);
+    content.innerHTML = formatAiText(data.analysis);
+    btn.textContent = '🔄 צור ניתוח מחדש';
+    btn.style.background = 'var(--bg-base)';
+    btn.style.color = '#A78BFA';
+    btn.style.border = '1px solid #8B5CF6';
+  } catch (err) {
+    content.innerHTML = `<div style="color:var(--loss);font-size:12px;">
+      <strong>שגיאה:</strong> ${err.message}<br><br>
+      <span style="color:var(--text-muted);">אם זו הפעם הראשונה — ייתכן ש-AI עדיין לא מופעל ב-Cloudflare Worker שלך.
+      אני אתן לך הוראות מעבר (לקיחת 60 שניות): הוסף binding בשם <code style="background:var(--bg-base);padding:2px 5px;">AI</code> בהגדרות ה-Worker והדבק את הקוד המעודכן.</span>
+    </div>`;
+    btn.textContent = 'נסה שוב';
+  } finally {
+    btn.disabled = false;
+  }
+}
 
 // ===== DESKTOP NOTIFICATIONS =====
 function getNotifState() {
