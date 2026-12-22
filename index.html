@@ -663,6 +663,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
       <!-- Submit / History -->
       <div style="display:flex;gap:10px;align-items:center;">
         <button id="debriefSubmitBtn" class="btn" style="background:var(--accent);color:#000;border:none;font-weight:700;padding:10px 20px;flex:1;" onclick="submitDebrief()">🌙 סגור את היום</button>
+        <button class="btn" onclick="manualSendDiscord()" title="שלח סיכום יום לערוץ הדיסקורד שלך">💬 שלח לדיסקורד</button>
         <button class="btn" onclick="showDebriefHistory()">📅 היסטוריה</button>
       </div>
 
@@ -1155,6 +1156,27 @@ section { margin-bottom: 40px; padding-top: 10px; }
       </div>
 
       <div class="card">
+        <div class="card-title">💬 Discord Webhook · סיכום יומי אוטומטי</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;line-height:1.6;">
+          שליחה לערוץ שלך בסוף יום: P&L, עסקאות, Discipline Score, Clean Streak, שבועה, תחקיר.
+          <br>בדיסקורד: הגדרות ערוץ → Integrations → Webhooks → New Webhook → Copy URL.
+        </div>
+        <div class="form-row">
+          <label>Webhook URL</label>
+          <input type="password" id="s_discordWebhook" placeholder="https://discord.com/api/webhooks/..." value="${(LS.get('dt_settings',{}).discordWebhook)||''}" style="font-family:var(--mono);font-size:11px;">
+        </div>
+        <div class="form-row">
+          <label>שליחה אוטומטית בסיום דיברוף</label>
+          <input type="checkbox" id="s_discordAuto" ${(LS.get('dt_settings',{}).discordAuto)?'checked':''} style="width:20px;height:20px;">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <button class="btn" onclick="saveDiscordSettings()" style="background:var(--accent);color:#000;border:none;font-weight:700;flex:1;">💾 שמור</button>
+          <button class="btn" onclick="testDiscordWebhook()" style="flex:1;">🧪 שלח בדיקה</button>
+        </div>
+        <div id="discordStatus" style="margin-top:8px;font-size:11px;"></div>
+      </div>
+
+      <div class="card">
         <div class="card-title">📤 גיבוי · שחזור</div>
         <button class="btn" onclick="exportAllV2()">📥 גיבוי (JSON)</button>
         <button class="btn" onclick="document.getElementById('impFile').click()">📤 שחזור מ-JSON</button>
@@ -1303,7 +1325,9 @@ $('givebackPct').textContent = settings.giveback + '%';
 
 // Settings management
 function saveSettingsV2() {
+  const current = LS.get('dt_settings', {}) || {};
   const s = {
+    ...current,
     dailyCap: parseInt($('s_dailyCap').value) || 200,
     maxTrades: parseInt($('s_maxTrades').value) || 2,
     coolAfter: parseInt($('s_coolAfter').value) || 2,
@@ -1314,6 +1338,107 @@ function saveSettingsV2() {
   localStorage.setItem('dt_settings', JSON.stringify(s));
   alert('✓ ההגדרות נשמרו. רענן את הדף כדי שיופעלו בכל המקומות.');
   location.reload();
+}
+
+// ===== DISCORD WEBHOOK (#17) =====
+function saveDiscordSettings() {
+  const current = LS.get('dt_settings', {}) || {};
+  const url = ($('s_discordWebhook').value || '').trim();
+  const auto = $('s_discordAuto').checked;
+  if (url && !/^https:\/\/(canary\.|ptb\.)?discord(app)?\.com\/api\/webhooks\//.test(url)) {
+    $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ ה-URL לא נראה כמו Discord webhook תקני</span>';
+    return;
+  }
+  LS.set('dt_settings', { ...current, discordWebhook: url, discordAuto: auto });
+  $('discordStatus').innerHTML = '<span style="color:var(--profit);">✓ נשמר</span>';
+}
+
+function buildDiscordSummaryPayload() {
+  const dkey = _dateKey(new Date());
+  const trades = (LS.get('dt_trades', []) || []).filter(t => (t.date || '').slice(0,10) === dkey);
+  const pnl = trades.reduce((s,t) => s + (t.pnl_usd || 0), 0);
+  const wins = trades.filter(t => t.outcome === 'WIN').length;
+  const losses = trades.filter(t => t.outcome === 'LOSS').length;
+  const wr = trades.length ? Math.round(wins / trades.length * 100) : 0;
+  const avgR = trades.length ? trades.reduce((s,t) => s + (t.r_multiple || 0), 0) / trades.length : 0;
+
+  const oath = LS.get('dt_oath_' + dkey, null);
+  const oathLine = oath && oath.signed
+    ? (oath.history || []).some(h => h.action === 'broken')
+      ? `🛡️ נחתמה · 💔 נשברה ${(oath.history||[]).filter(h=>h.action==='broken').length}×`
+      : '🛡️ נשמרה'
+    : '⚠️ לא נחתמה';
+
+  const score = (typeof computeDisciplineScore === 'function') ? computeDisciplineScore(dkey).total : null;
+  const cs = (typeof computeCleanSheet === 'function') ? computeCleanSheet() : { streak: 0 };
+  const debrief = LS.get('dt_debrief_' + dkey, null);
+  const psych = LS.get('dt_psych_' + dkey, null);
+
+  const d = new Date();
+  const dateLabel = d.toLocaleDateString('he-IL', { weekday:'long', day:'2-digit', month:'long', year:'numeric' });
+  const color = pnl > 0 ? 0x00D4AA : pnl < 0 ? 0xFF4757 : 0xF59E0B;
+
+  const fields = [
+    { name: 'P&L היום', value: fmt$(pnl), inline: true },
+    { name: 'Win Rate', value: `${wr}% (${wins}W/${losses}L)`, inline: true },
+    { name: 'עסקאות', value: String(trades.length), inline: true },
+  ];
+  if (score != null) fields.push({ name: 'Discipline', value: `${score}/100`, inline: true });
+  fields.push({ name: 'Clean Streak', value: `${cs.streak} ימים`, inline: true });
+  fields.push({ name: 'שבועה', value: oathLine, inline: true });
+  if (psych) fields.push({ name: 'Psych Score', value: `${psych.score}/10${psych.redFlag?' · 🚫':''}`, inline: true });
+  if (avgR) fields.push({ name: 'Avg R', value: avgR.toFixed(2) + 'R', inline: true });
+
+  const embed = {
+    title: `🏁 סיכום יום · ${dateLabel}`,
+    description: `${trades.length} עסקאות · ${pnl >= 0 ? '🟢' : '🔴'} ${fmt$(pnl)} net`,
+    color, fields, timestamp: new Date().toISOString(),
+    footer: { text: 'Discipline Terminal · נהוראי · אלפא' },
+  };
+  if (debrief && (debrief.answers||[]).length) {
+    const reflection = debrief.answers.filter(a => a.answer && a.answer.trim()).map(a => `**${a.q}**\n${a.answer}`).join('\n\n');
+    if (reflection) embed.fields.push({ name: '📝 תחקיר', value: reflection.slice(0, 1024), inline: false });
+  }
+  if (debrief && debrief.aiInsight) {
+    embed.fields.push({ name: '🤖 תובנת AI', value: debrief.aiInsight.slice(0, 1024), inline: false });
+  }
+  return { username: 'Discipline Terminal', embeds: [embed] };
+}
+
+async function sendDiscordSummary(opts) {
+  const url = (LS.get('dt_settings',{}) || {}).discordWebhook;
+  if (!url) {
+    if (!opts || opts.silent !== true) alert('⚠️ לא הוגדר Discord Webhook. עבור ל-הגדרות.');
+    return { ok: false, reason: 'no_url' };
+  }
+  const payload = buildDiscordSummaryPayload();
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (r.status !== 204 && !r.ok) {
+      const err = await r.text();
+      throw new Error(`HTTP ${r.status}: ${err.slice(0,200)}`);
+    }
+    return { ok: true };
+  } catch (e) {
+    console.error('Discord webhook failed', e);
+    return { ok: false, reason: e.message };
+  }
+}
+
+async function testDiscordWebhook() {
+  const url = ($('s_discordWebhook').value || '').trim();
+  if (!url) { $('discordStatus').innerHTML = '<span style="color:var(--loss);">✗ הזן URL קודם</span>'; return; }
+  $('discordStatus').innerHTML = '<span style="color:var(--text-muted);">⏳ שולח בדיקה...</span>';
+  // Temporarily save so sendDiscordSummary can read
+  const current = LS.get('dt_settings', {}) || {};
+  LS.set('dt_settings', { ...current, discordWebhook: url });
+  const res = await sendDiscordSummary({ silent: true });
+  if (res.ok) $('discordStatus').innerHTML = '<span style="color:var(--profit);">✓ נשלח בהצלחה · בדוק בערוץ שלך</span>';
+  else $('discordStatus').innerHTML = `<span style="color:var(--loss);">✗ נכשל: ${res.reason}</span>`;
 }
 
 function exportAllV2() {
@@ -2642,6 +2767,26 @@ async function submitDebrief() {
   localStorage.removeItem('dt_debrief_draft_' + todayKey());
   renderDebriefTab();
   $('debriefSubmitBtn').disabled = false;
+
+  // Auto-send to Discord if enabled
+  const sts = LS.get('dt_settings', {}) || {};
+  if (sts.discordAuto && sts.discordWebhook) {
+    const res = await sendDiscordSummary({ silent: true });
+    if (res.ok) console.log('✓ Discord summary auto-sent');
+    else console.warn('Discord auto-send failed:', res.reason);
+  }
+}
+
+async function manualSendDiscord() {
+  const btns = document.querySelectorAll('button[onclick="manualSendDiscord()"]');
+  btns.forEach(b => { b.disabled = true; b.textContent = '⏳ שולח...'; });
+  const res = await sendDiscordSummary({});
+  btns.forEach(b => {
+    b.disabled = false;
+    b.textContent = res.ok ? '✓ נשלח' : '✗ נכשל';
+    setTimeout(() => { b.textContent = '💬 שלח לדיסקורד'; }, 2500);
+  });
+  if (!res.ok && res.reason !== 'no_url') alert('✗ שליחה לדיסקורד נכשלה: ' + res.reason);
 }
 
 function buildDebriefPrompt(s, answers) {
