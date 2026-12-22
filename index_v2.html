@@ -2405,10 +2405,7 @@ function renderNewsNotifPanel() {
   if (state === 'unsupported') {
     panel.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">הדפדפן לא תומך בהתראות</div>';
   } else if (state === 'granted') {
-    panel.innerHTML = `<div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
-      <div style="color:var(--profit); font-size:12px;">🔔 התראות פעילות · תקבל התרעה 15/5/1 דק' לפני כל אירוע חשיבות גבוהה</div>
-      <button class="btn" onclick="testNewsNotification()">🧪 בדיקה - שלח התראת דוגמה</button>
-    </div>`;
+    panel.innerHTML = '<div style="color:var(--profit); font-size:12px;">🔔 התראות פעילות · תקבל התרעה 15/5/1 דק\' לפני כל אירוע חשיבות גבוהה</div>';
   } else if (state === 'denied') {
     panel.innerHTML = '<div style="color:var(--loss); font-size:12px;">🔕 התראות חסומות · להפעיל מחדש גש להגדרות הדפדפן ← פרטיות ← התראות</div>';
   } else {
