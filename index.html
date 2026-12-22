@@ -2672,8 +2672,9 @@ function showEventInfo(eventIdx) {
   $('eventInfoBody').innerHTML = kpiRow + infoBlock + aiBlock;
   $('eventInfoModal').style.display = 'block';
 
-  // Auto-run AI (or show cached result) on open — the AI is the whole point
-  const cacheKey = `ai_${e.title}_${e.date}_${e.forecast||''}_${e.previous||''}`;
+  // Auto-run AI (or show cached result) on open — the AI is the whole point.
+  // Cache version bump — bump 'v' when the Worker prompt changes to invalidate old cached junk.
+  const cacheKey = `ai_v2_${e.title}_${e.date}_${e.forecast||''}_${e.previous||''}`;
   const cached = LS.get(cacheKey, null);
   if (cached) {
     $('aiAnalysisContent').innerHTML = formatAiText(cached);
@@ -2703,7 +2704,7 @@ async function runAiAnalysis(eventIdx) {
   const e = _newsData[eventIdx];
   if (!e) return;
   const tier = getRiskTier(e);
-  const cacheKey = `ai_${e.title}_${e.date}_${e.forecast||''}_${e.previous||''}`;
+  const cacheKey = `ai_v2_${e.title}_${e.date}_${e.forecast||''}_${e.previous||''}`;
   const btn = $('aiAnalyzeBtn');
   const content = $('aiAnalysisContent');
   btn.disabled = true;
