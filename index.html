@@ -450,7 +450,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
       </div>
 
       <!-- Oath signing modal -->
-      <div id="oathSignModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:850;padding:40px 20px;overflow-y:auto;">
+      <div id="oathSignModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:950;padding:40px 20px;overflow-y:auto;">
         <div style="max-width:560px;margin:60px auto 0;background:var(--bg-card);border:1px solid var(--accent);padding:0;">
           <div style="padding:18px 22px;border-bottom:1px solid var(--accent);background:rgba(255,140,0,0.08);">
             <div style="font-size:16px;font-weight:700;color:var(--accent);">🛡️ חתימת שבועה</div>
@@ -469,7 +469,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
       </div>
 
       <!-- Oath break modal -->
-      <div id="oathBreakModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:850;padding:40px 20px;overflow-y:auto;">
+      <div id="oathBreakModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.92);z-index:950;padding:40px 20px;overflow-y:auto;">
         <div style="max-width:560px;margin:60px auto 0;background:var(--bg-card);border:2px solid var(--loss);padding:0;">
           <div style="padding:18px 22px;border-bottom:1px solid var(--loss);background:rgba(255,71,87,0.08);">
             <div style="font-size:16px;font-weight:700;color:var(--loss);">⚠️ אתה שובר שבועה</div>
@@ -957,9 +957,12 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <!-- Tilt Lockout Overlay -->
     <div id="tiltLockoutOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.96);z-index:900;overflow-y:auto;padding:40px 20px;">
       <div style="max-width:560px;margin:40px auto 0;background:var(--bg-card);border:2px solid var(--loss);padding:0;">
-        <div style="padding:20px 24px;background:rgba(255,71,87,0.15);border-bottom:1px solid var(--loss);">
-          <div style="font-size:18px;font-weight:700;color:var(--loss);">🚫 נעילת טילט אוטומטית</div>
-          <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">המערכת זיהתה מצב מסוכן. אסור לסחור עד שהנעילה תסתיים.</div>
+        <div style="padding:20px 24px;background:rgba(255,71,87,0.15);border-bottom:1px solid var(--loss);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+          <div>
+            <div style="font-size:18px;font-weight:700;color:var(--loss);">🚫 נעילת טילט אוטומטית</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:4px;">המערכת זיהתה מצב מסוכן. אסור לסחור עד שהנעילה תסתיים.</div>
+          </div>
+          <button class="btn" onclick="localStorage.removeItem('dt_tilt_lockout_until');localStorage.removeItem('dt_tilt_lockout_reasons');location.reload();" title="בטל נעילה (רק למקרי חירום)" style="padding:4px 10px;font-size:11px;color:var(--text-muted);">×</button>
         </div>
         <div style="padding:24px;">
           <div style="text-align:center;margin-bottom:22px;">
@@ -1855,7 +1858,7 @@ function renderTiltBanner() {
 
   const t = computeTiltScore();
 
-  if (t.severity === 'lockout') {
+  if (t.severity === 'lockout' && _tiltTodayTrades().length >= 2) {
     setTiltLockout(15, t.reasons);
     renderTiltBanner();
     return;
