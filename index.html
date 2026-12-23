@@ -860,6 +860,9 @@ section { margin-bottom: 40px; padding-top: 10px; }
         🚫 נעילת חדשות פעילה
       </div>
 
+      <!-- Contract rollover warnings (populated from sync data) -->
+      <div id="rolloverWarnings" style="display:none;"></div>
+
       <!-- Next event countdown -->
       <div id="newsNextEvent" class="card" style="margin-bottom:12px;"></div>
 
@@ -1246,9 +1249,20 @@ const il_full = ts => {
   return d.toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
+// Resolve a contract_id to its symbol (root like MNQ or full like MNQH7).
+// Sources, in order: trade.symbol/root from payload, LAST_SYNC_DATA.contracts map, CONTRACT_SYMBOL fallback.
+function resolveSymbol(contractId, fullSymbol) {
+  if (fullSymbol && typeof fullSymbol === 'string') return fullSymbol;
+  const live = (typeof LAST_SYNC_DATA !== 'undefined' && LAST_SYNC_DATA && LAST_SYNC_DATA.contracts) || null;
+  if (live && live[contractId]) {
+    return live[contractId].root || live[contractId].symbol || null;
+  }
+  return CONTRACT_SYMBOL[contractId] || null;
+}
+
 // Compute P&L from pts_diff using contract symbol
 function computeTradePnL(t) {
-  const sym = CONTRACT_SYMBOL[t.contract_id] || 'MNQ';
+  const sym = (t.root || resolveSymbol(t.contract_id, t.symbol)) || 'MNQ';
   const pv = POINT_VALUE[sym] || 2;
   const pts = (typeof t.pts_diff === 'number') ? t.pts_diff : 0;
   const n = t.contracts || 0;
@@ -4162,6 +4176,7 @@ async function loadLiveData() {
     renderDayStatus(d);
     renderGiveback(d);
     renderCalendarTab();
+    renderRolloverWarnings(d);
     // Refresh journal if open
     if (document.querySelector('.tab-section[data-tab="journal"].active')) {
       renderJournalTab();
@@ -4394,8 +4409,27 @@ function renderCopyTraderSection(d) {
     return `<div style="padding: 10px 14px; border-right: 4px solid ${borderColor}; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 70px 110px 1fr 1fr; gap: 12px; align-items: center;">
       <div style="font-family:var(--mono); font-size:12px;">${he_hhmmss(dec.ts)}</div>
       <div><span style="color:${isBuy?'var(--profit)':'var(--loss)'}; font-weight:600;">${isBuy?'קנייה':'מכירה'}</span> · ${dec.action.split(' ')[1]||'1'} חוזים</div>
-      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">חוזה ${dec.contract_id} · ${dec.source_account} · פוזיציה: ${dec.prev_netPos}→${dec.new_netPos}</div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-secondary);">${dec.symbol || resolveSymbol(dec.contract_id) || ('חוזה ' + dec.contract_id)} · ${dec.source_account} · פוזיציה: ${dec.prev_netPos}→${dec.new_netPos}</div>
       <div style="font-family:var(--mono); font-size:11px;">${statusLabel}</div>
+    </div>`;
+  }).join('');
+}
+
+// ===== ROLLOVER WARNINGS (from sync payload) =====
+function renderRolloverWarnings(d) {
+  const el = $('rolloverWarnings');
+  if (!el) return;
+  const warns = (d && d.rollover_warnings) || [];
+  if (!warns.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = warns.map(w => {
+    const urgent = w.days_until <= 3;
+    const bg = urgent ? 'rgba(255,71,87,0.12)' : 'rgba(245,158,11,0.10)';
+    const border = urgent ? 'var(--loss)' : 'var(--warn)';
+    const color = urgent ? 'var(--loss)' : 'var(--warn)';
+    return `<div style="padding:12px 14px; background:${bg}; border:1px solid ${border}; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; font-family:var(--mono); font-size:12px;">
+      <div style="color:${color}; font-weight:700;">🔄 גלגול חוזה: <strong>${w.symbol}</strong> (${w.root}) פג בעוד <strong>${w.days_until} ימים</strong></div>
+      <div style="color:var(--text-muted);">${w.expiration ? w.expiration.slice(0,10) : ''}</div>
     </div>`;
   }).join('');
 }
