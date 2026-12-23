@@ -401,7 +401,6 @@ section { margin-bottom: 40px; padding-top: 10px; }
       חיפוש והפעלת פקודות <kbd>Ctrl+K</kbd>
     </div>
     <a href="disciplinesync://start" id="btnLocalSync" title="מפעיל את הסקריפט ברקע במחשב המקומי — Chromium יעלה ל-20 שניות ואז יוסתר, גורף Tradovate ודוחף לגיטהאב" style="margin-right:12px;padding:6px 12px;font-size:12px;background:rgba(74,158,255,0.12);color:#4A9EFF;border:1px solid #4A9EFF;text-decoration:none;font-weight:700;white-space:nowrap;">▶ הפעל סנכרון מקומי</a>
-    <a href="disciplinestop://stop" id="btnLocalStop" title="סוגר את הסקריפט ואת הדפדפן שלו (Copy Trader יפסיק להעתיק)" onclick="return confirm('לסגור את הסנכרון המקומי? Copy Trader יפסיק להעתיק עד שתפעיל אותו שוב.');" style="margin-right:6px;padding:6px 12px;font-size:12px;background:rgba(255,71,87,0.12);color:var(--loss);border:1px solid var(--loss);text-decoration:none;font-weight:700;white-space:nowrap;">■ סגור</a>
     <button class="btn" id="btnTopSync" onclick="manualSync()" title="שליפת עסקאות וחדשות מ-GitHub (אחרי שהסנכרון המקומי רץ)" style="margin-right:8px;padding:6px 14px;font-size:12px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 משוך מגיטהאב</button>
   </div>
   <div class="account-switcher" id="accountSwitcher"></div>
@@ -4145,6 +4144,37 @@ async function manualSync() {
   }
 }
 
+function updateSyncButton() {
+  const btn = document.getElementById('btnLocalSync');
+  if (!btn) return;
+  const d = LAST_SYNC_DATA;
+  const gen = d && d.generated_at ? new Date(d.generated_at).getTime() : 0;
+  const ageSec = gen ? (Date.now() - gen) / 1000 : Infinity;
+  // הפייתון עושה fast_copy_check כל 2 שניות, סנכרון מלא כל 5 דק'. אם ה-payload טרי מ-30 שנ' = רץ.
+  const isLive = ageSec < 30;
+  if (isLive) {
+    btn.textContent = '■ סגור סנכרון מקומי';
+    btn.href = 'disciplinestop://stop';
+    btn.title = 'סוגר את הסקריפט ואת הדפדפן שלו (Copy Trader יפסיק להעתיק)';
+    btn.style.background = 'rgba(255,71,87,0.12)';
+    btn.style.color = 'var(--loss)';
+    btn.style.borderColor = 'var(--loss)';
+    btn.onclick = function(e) {
+      if (!confirm('לסגור את הסנכרון המקומי? Copy Trader יפסיק להעתיק עד שתפעיל אותו שוב.')) { e.preventDefault(); return false; }
+    };
+  } else {
+    btn.textContent = '▶ הפעל סנכרון מקומי';
+    btn.href = 'disciplinesync://start';
+    btn.title = 'מפעיל את הסקריפט ברקע במחשב המקומי — Chromium יעלה ל-20 שניות ואז יוסתר, גורף Tradovate ודוחף לגיטהאב';
+    btn.style.background = 'rgba(74,158,255,0.12)';
+    btn.style.color = '#4A9EFF';
+    btn.style.borderColor = '#4A9EFF';
+    btn.onclick = null;
+  }
+}
+// מרענן את הכפתור כל 5 שניות גם אם אין סנכרון חדש (כדי לזהות שהסקריפט נסגר)
+setInterval(updateSyncButton, 5000);
+
 async function loadLiveData() {
   const banner = $('banner');
   try {
@@ -4174,6 +4204,7 @@ async function loadLiveData() {
     }
     const addedFromSync = mergeAutoTrades(d);
     LAST_SYNC_DATA = d;
+    updateSyncButton();
     if (typeof renderBreachEtaModule === 'function') renderBreachEtaModule();
     renderAccounts(d);
     renderTradesTable(d);
