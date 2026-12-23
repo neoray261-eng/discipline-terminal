@@ -4155,9 +4155,22 @@ async function manualSync() {
 async function loadLiveData() {
   const banner = $('banner');
   try {
-    const r = await fetch(SYNC_URL + '?ts=' + Date.now(), { cache:'no-store' });
+    const [r, cfgR] = await Promise.all([
+      fetch(SYNC_URL + '?ts=' + Date.now(), { cache:'no-store' }),
+      fetch(COPY_CONFIG_URL + '?ts=' + Date.now(), { cache:'no-store' }).catch(() => null),
+    ]);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
+    // Overlay live copy-config from Worker (always fresher than payload, which updates every 5 min)
+    if (cfgR && cfgR.ok) {
+      try {
+        const liveCfg = await cfgR.json();
+        d.copy_trader = d.copy_trader || {};
+        d.copy_trader.config = d.copy_trader.config || {};
+        if (liveCfg.mode) d.copy_trader.config.mode = liveCfg.mode;
+        if (liveCfg.multipliers) d.copy_trader.config.multipliers = liveCfg.multipliers;
+      } catch (e) {}
+    }
     // Day rollover guard: if sync was yesterday (local), zero out today's counters so we never show stale "today" values after midnight
     const syncLocal = _localDateKey(new Date(d.generated_at));
     const nowLocal = _localDateKey(new Date());
