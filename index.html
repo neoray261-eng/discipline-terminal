@@ -4481,6 +4481,10 @@ async function toggleCopyMode(newMode) {
     }
     try {
       await postCopyConfig({ mode: 'live', confirm: 'LIVE' });
+      if (_lastCtData && _lastCtData.copy_trader && _lastCtData.copy_trader.config) {
+        _lastCtData.copy_trader.config.mode = 'live';
+        renderCopyTraderSection(_lastCtData);
+      }
       alert('✅ עברת ל-LIVE MODE. הסקריפט יזהה את השינוי תוך ~10 שניות ויתחיל לבצע.');
     } catch (e) {
       alert('מעבר ל-LIVE נכשל: ' + e.message);
@@ -4489,6 +4493,10 @@ async function toggleCopyMode(newMode) {
     if (!confirm('לחזור ל-Dry Run? (הסקריפט יפסיק להציב הזמנות אמיתיות)')) return;
     try {
       await postCopyConfig({ mode: 'dry_run' });
+      if (_lastCtData && _lastCtData.copy_trader && _lastCtData.copy_trader.config) {
+        _lastCtData.copy_trader.config.mode = 'dry_run';
+        renderCopyTraderSection(_lastCtData);
+      }
       alert('⏸ חזרנו ל-Dry Run. הסקריפט רק יתעד החלטות, לא יבצע.');
     } catch (e) {
       alert('מעבר ל-Dry Run נכשל: ' + e.message);
