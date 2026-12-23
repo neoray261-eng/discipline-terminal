@@ -1154,6 +1154,16 @@ section { margin-bottom: 40px; padding-top: 10px; }
         <button class="btn btn-primary" onclick="saveSettingsV2()" style="width:100%;margin-top:10px;padding:10px;">💾 שמור</button>
       </div>
 
+      <div class="card" id="tradingEnvCard">
+        <div class="card-title">🚀 סביבת מסחר · Launcher</div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;line-height:1.5;">
+          סמן את החברות שאתה רוצה לפתוח, לחץ "הפעל נבחרים" — ה-desktop app יפתח חלון Chromium נפרד לכל חברה (profile משלה). חברות עם "זמין בעתיד" מכינות תשתית; הפעלה בפועל נבנית כשתפתח חשבון שם.
+        </div>
+        <div id="firmsList" style="display:flex;flex-direction:column;gap:6px;margin:10px 0;">טוען...</div>
+        <button class="btn btn-primary" id="btnLaunchFirms" onclick="launchSelectedFirms()" style="width:100%;padding:10px;margin-top:8px;">🚀 הפעל נבחרים</button>
+        <div id="firmsLaunchStatus" style="font-size:11px;color:var(--text-muted);margin-top:8px;"></div>
+      </div>
+
       <div class="card">
         <div class="card-title">📤 גיבוי · שחזור</div>
         <button class="btn" onclick="exportAllV2()">📥 גיבוי (JSON)</button>
@@ -1300,6 +1310,81 @@ $('limGive').textContent = settings.giveback + '%';
 $('limSuds').textContent = settings.sudsMax;
 $('sudsMax').textContent = settings.sudsMax;
 $('givebackPct').textContent = settings.giveback + '%';
+
+// ===== TRADING ENV LAUNCHER (firms.json) =====
+let FIRMS_MANIFEST = null;
+
+async function loadFirmsManifest() {
+  try {
+    const r = await fetch('firms.json?ts=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    FIRMS_MANIFEST = await r.json();
+    renderFirmsList();
+  } catch (e) {
+    const el = $('firmsList');
+    if (el) el.innerHTML = `<div style="color:var(--loss);font-size:11px;">✗ לא נטען firms.json: ${e.message}</div>`;
+  }
+}
+
+function getFirmsEnabledState() {
+  const stored = LS.get('dt_firms_enabled', null);
+  if (stored) return stored;
+  const defaults = {};
+  (FIRMS_MANIFEST?.firms || []).forEach(f => { defaults[f.id] = !!f.enabled_default; });
+  return defaults;
+}
+
+function setFirmEnabled(id, enabled) {
+  const state = getFirmsEnabledState();
+  state[id] = enabled;
+  LS.set('dt_firms_enabled', state);
+}
+
+function renderFirmsList() {
+  const el = $('firmsList');
+  if (!el || !FIRMS_MANIFEST) return;
+  const state = getFirmsEnabledState();
+  el.innerHTML = FIRMS_MANIFEST.firms.map(f => {
+    const isPlaceholder = f.status === 'placeholder';
+    const checked = state[f.id] ? 'checked' : '';
+    const disabledAttr = isPlaceholder ? 'disabled' : '';
+    const opacity = isPlaceholder ? '0.5' : '1';
+    const badge = isPlaceholder
+      ? '<span style="padding:2px 6px;background:rgba(255,255,255,0.08);color:var(--text-muted);font-size:10px;border-radius:3px;margin-right:6px;">זמין בעתיד</span>'
+      : f.role === 'source'
+        ? '<span style="padding:2px 6px;background:rgba(74,158,255,0.15);color:var(--info);font-size:10px;border-radius:3px;margin-right:6px;">source</span>'
+        : '<span style="padding:2px 6px;background:rgba(255,155,0,0.15);color:#ff9b00;font-size:10px;border-radius:3px;margin-right:6px;">mirror</span>';
+    return `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);cursor:${isPlaceholder?'not-allowed':'pointer'};opacity:${opacity};" title="${f.notes||''}">
+      <input type="checkbox" ${checked} ${disabledAttr} onchange="setFirmEnabled('${f.id}', this.checked); renderFirmsList();" style="cursor:${isPlaceholder?'not-allowed':'pointer'};">
+      <span style="font-weight:700;">${f.display_name}</span>
+      ${badge}
+      <span style="color:var(--text-muted);font-size:11px;">${f.platform}</span>
+    </label>`;
+  }).join('');
+}
+
+function launchSelectedFirms() {
+  if (!FIRMS_MANIFEST) {
+    $('firmsLaunchStatus').textContent = '✗ manifest לא נטען';
+    return;
+  }
+  const state = getFirmsEnabledState();
+  const active = FIRMS_MANIFEST.firms.filter(f => state[f.id] && f.status === 'active');
+  const placeholders = FIRMS_MANIFEST.firms.filter(f => state[f.id] && f.status === 'placeholder');
+  if (!active.length) {
+    $('firmsLaunchStatus').innerHTML = '<span style="color:var(--loss);">✗ אין חברות פעילות נבחרות</span>';
+    return;
+  }
+  const firmIds = active.map(f => f.id).join(',');
+  const skipped = placeholders.length
+    ? ` · דילוג על ${placeholders.length} placeholder: ${placeholders.map(f=>f.display_name).join(', ')}`
+    : '';
+  $('firmsLaunchStatus').innerHTML = `✓ מפעיל: <strong>${active.map(f=>f.display_name).join(', ')}</strong>${skipped}`;
+  window.location.href = `disciplinesync://start?firms=${firmIds}`;
+}
+
+// Load manifest on boot; retry render whenever settings tab becomes visible
+loadFirmsManifest();
 
 // Settings management
 function saveSettingsV2() {
@@ -1712,6 +1797,10 @@ renderOath();
 // Shared source of truth. Builds a per-day event log from existing localStorage
 // (oath, psych, tilt lockouts, trades) and derives yellow/red cards, score, streak.
 function _dateKey(d) { return d.toISOString().slice(0,10); }
+function _localDateKey(d) {
+  const y = d.getFullYear(), m = String(d.getMonth()+1).padStart(2,'0'), day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
 function _daysAgoKey(n) { const d = new Date(); d.setDate(d.getDate() - n); return _dateKey(d); }
 
 function _dayViolations(dateKey) {
@@ -4055,6 +4144,14 @@ async function loadLiveData() {
     const r = await fetch(SYNC_URL + '?ts=' + Date.now(), { cache:'no-store' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const d = await r.json();
+    // Day rollover guard: if sync was yesterday (local), zero out today's counters so we never show stale "today" values after midnight
+    const syncLocal = _localDateKey(new Date(d.generated_at));
+    const nowLocal = _localDateKey(new Date());
+    d._stale_day = syncLocal !== nowLocal;
+    if (d._stale_day) {
+      (d.accounts || []).forEach(a => { a.fills_today = 0; a.realized_pnl_today = 0; });
+      d.trades = (d.trades || []).filter(t => (t.date || '').slice(0,10) === nowLocal);
+    }
     const addedFromSync = mergeAutoTrades(d);
     LAST_SYNC_DATA = d;
     if (typeof renderBreachEtaModule === 'function') renderBreachEtaModule();
@@ -4073,8 +4170,17 @@ async function loadLiveData() {
     const mins = Math.round((Date.now() - genAt.getTime()) / 60000);
     const when = mins < 2 ? 'עכשיו' : mins < 60 ? `לפני ${mins} דק'` : `לפני ${Math.round(mins/60)} שע'`;
     $('syncInfo').textContent = `סונכרן ${when} מ-Tradovate`;
-    banner.className = 'sketch-banner ok';
-    banner.textContent = `✓ נתוני אמת נטענו · ${when}`;
+    if (d._stale_day) {
+      banner.className = 'sketch-banner';
+      banner.style.background = 'var(--warning, #f59e0b)';
+      banner.style.color = '#000';
+      banner.textContent = `⟳ יום חדש · הנתונים מאתמול (${when}) · לחץ ▶ הפעל סנכרון מקומי`;
+    } else {
+      banner.className = 'sketch-banner ok';
+      banner.style.background = '';
+      banner.style.color = '';
+      banner.textContent = `✓ נתוני אמת נטענו · ${when}`;
+    }
   } catch (e) {
     banner.textContent = '✗ נכשל לטעון נתוני אמת: ' + e.message;
     banner.style.background = 'var(--loss)';

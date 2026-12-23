@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "updated": "2026-12-23",
+  "description": "Canonical manifest of trading firms. Terminal UI reads this to show launcher checkboxes; local desktop sync script will read it to decide which Chromium profiles to open. Source of truth — do not duplicate elsewhere.",
+  "firms": [
+    {
+      "id": "lucid",
+      "display_name": "Lucid",
+      "role": "source",
+      "platform": "tradovate_web",
+      "startup_url": "https://trader.tradovate.com",
+      "profile_dir": "C:/Users/PC/BotProfiles/lucid",
+      "enabled_default": true,
+      "status": "active",
+      "notes": "Primary source — manual trades happen here. Sync script already reads fills via REST."
+    },
+    {
+      "id": "tpt",
+      "display_name": "TakeProfit Trader",
+      "role": "mirror",
+      "platform": "tradovate_web",
+      "startup_url": "https://trader.tradovate.com",
+      "profile_dir": "C:/Users/PC/BotProfiles/tpt",
+      "enabled_default": false,
+      "status": "placeholder",
+      "notes": "Single login, multiple sub-accounts inside. Mirror config applies per-sub-account when activated.",
+      "mirror_config": {
+        "delay_from_source": { "min_sec": 0.3, "max_sec": 1.5, "mode_sec": 0.5 },
+        "inter_subaccount_delay": { "min_sec": 2, "max_sec": 6, "mode_sec": 3 },
+        "size_policy": "same_as_source",
+        "sl_variation": { "exact_ratio": 0.7, "jitter_ticks": [0, 3] },
+        "tp_variation": { "exact_ratio": 0.7, "jitter_ticks": [0, 3] },
+        "skip": false
+      }
+    },
+    {
+      "id": "apex",
+      "display_name": "Apex",
+      "role": "mirror",
+      "platform": "rithmic",
+      "startup_url": "https://rtrader.rithmic.com",
+      "profile_dir": "C:/Users/PC/BotProfiles/apex",
+      "enabled_default": false,
+      "status": "placeholder",
+      "notes": "Different platform (Rithmic). Adapter required when activated."
+    },
+    {
+      "id": "topstep",
+      "display_name": "Topstep",
+      "role": "mirror",
+      "platform": "projectx",
+      "startup_url": "https://gauntlet.topstep.com",
+      "profile_dir": "C:/Users/PC/BotProfiles/topstep",
+      "enabled_default": false,
+      "status": "placeholder",
+      "notes": "Uses ProjectX platform. Adapter required when activated."
+    }
+  ]
+}
