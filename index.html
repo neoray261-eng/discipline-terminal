@@ -401,6 +401,7 @@ section { margin-bottom: 40px; padding-top: 10px; }
       חיפוש והפעלת פקודות <kbd>Ctrl+K</kbd>
     </div>
     <a href="disciplinesync://start" id="btnLocalSync" title="מפעיל את הסקריפט ברקע במחשב המקומי — Chromium יעלה ל-20 שניות ואז יוסתר, גורף Tradovate ודוחף לגיטהאב" style="margin-right:12px;padding:6px 12px;font-size:12px;background:rgba(74,158,255,0.12);color:#4A9EFF;border:1px solid #4A9EFF;text-decoration:none;font-weight:700;white-space:nowrap;">▶ הפעל סנכרון מקומי</a>
+    <a href="disciplinestop://stop" id="btnLocalStop" title="סוגר את הסקריפט ואת הדפדפן שלו (Copy Trader יפסיק להעתיק)" onclick="return confirm('לסגור את הסנכרון המקומי? Copy Trader יפסיק להעתיק עד שתפעיל אותו שוב.');" style="margin-right:6px;padding:6px 12px;font-size:12px;background:rgba(255,71,87,0.12);color:var(--loss);border:1px solid var(--loss);text-decoration:none;font-weight:700;white-space:nowrap;">■ סגור</a>
     <button class="btn" id="btnTopSync" onclick="manualSync()" title="שליפת עסקאות וחדשות מ-GitHub (אחרי שהסנכרון המקומי רץ)" style="margin-right:8px;padding:6px 14px;font-size:12px;background:var(--info);color:#000;border:none;font-weight:700;">🔄 משוך מגיטהאב</button>
   </div>
   <div class="account-switcher" id="accountSwitcher"></div>
