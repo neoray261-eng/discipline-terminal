@@ -4259,11 +4259,30 @@ function renderCopyTraderSection(d) {
   }
   const mode = ct.config.mode;
   const live = mode === 'live';
-  dot.style.background = live ? 'var(--profit)' : 'var(--warn)';
-  dot.style.animation = live ? 'pulse 2s infinite' : 'none';
+  dot.style.background = live ? 'var(--loss)' : 'var(--warn)';
+  dot.style.animation = live ? 'pulse 1.5s infinite' : 'none';
+  const toggleBtn = live
+    ? '<button class="btn" onclick="toggleCopyMode(\'dry_run\')" style="margin-right:12px; padding:5px 12px; font-size:11px; background:var(--text-muted); color:#000; font-weight:700;">⏸ חזור ל-Dry Run</button>'
+    : '<button class="btn" onclick="toggleCopyMode(\'live\')" style="margin-right:12px; padding:5px 12px; font-size:11px; background:var(--loss); color:#fff; font-weight:700; border-color:var(--loss);">🔴 מעבר ל-LIVE</button>';
   status.innerHTML = live
-    ? '<strong style="color:var(--profit);">● מצב פעיל · משדר</strong><span style="color:var(--text-muted);font-family:var(--mono);font-size:11px;margin-right:12px;">אפשר לעבור למצב בדיקה</span>'
-    : '<strong style="color:var(--warn);">🧪 מצב בדיקה · אינו משדר</strong>';
+    ? `<strong style="color:var(--loss); animation:pulse 1.5s infinite;">🔴 LIVE · משדר הזמנות אמיתיות</strong>${toggleBtn}`
+    : `<strong style="color:var(--warn);">🧪 מצב בדיקה · אינו משדר</strong>${toggleBtn}`;
+  // Big persistent LIVE banner on the whole tab if live
+  const tabSec = document.querySelector('.tab-section[data-tab="copy"]');
+  if (tabSec) {
+    let banner = document.getElementById('copyLiveBanner');
+    if (live) {
+      if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'copyLiveBanner';
+        banner.style.cssText = 'position:sticky; top:0; z-index:100; padding:10px 16px; background:var(--loss); color:#fff; font-weight:900; text-align:center; letter-spacing:2px; font-size:13px; animation:pulse 1.5s infinite; margin-bottom:10px;';
+        banner.textContent = '🔴 LIVE MODE · הזמנות אמיתיות מועתקות ל-Tradovate · כסף אמיתי';
+        tabSec.insertBefore(banner, tabSec.firstChild);
+      }
+    } else if (banner) {
+      banner.remove();
+    }
+  }
 
   const decs = (ct.recent_decisions || []).slice();
   const lastDec = decs[decs.length - 1];
@@ -4276,11 +4295,23 @@ function renderCopyTraderSection(d) {
   const numCards = detected.length || 2;
   const cols = numCards <= 2 ? 2 : numCards === 3 ? 3 : 4;
   $('copyAccounts').style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  const cfgMults = (ct.config && ct.config.multipliers) || {};
   $('copyAccounts').innerHTML = detected.map((name, i) => {
     const a = accsByName[name] || { balance_current: 0, realized_pnl_today: 0, fills_today: 0 };
     const isFirst = i === 0;
     const borderColor = isFirst ? 'var(--accent)' : 'var(--funded)';
     const label = isFirst ? '★ חשבון מקור' : `↙ חשבון יעד #${i}`;
+    const currentMult = Number(cfgMults[name]) || 1;
+    const multButtons = isFirst ? '' : `
+      <div style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--border);">
+        <div style="font-family:var(--mono); font-size:10px; color:var(--text-muted); letter-spacing:1px; margin-bottom:6px;">MULTIPLIER</div>
+        <div style="display:flex; gap:4px;">
+          ${[1, 1.5, 2].map(v => {
+            const active = v === currentMult;
+            return `<button class="btn" onclick="changeMultiplier('${name.replace(/'/g, "\\'")}', ${v})" style="flex:1; padding:6px; font-size:12px; font-weight:700; ${active ? 'background:var(--funded); color:#000; border-color:var(--funded);' : ''}">${v}x</button>`;
+          }).join('')}
+        </div>
+      </div>`;
     return `<div style="padding:16px; background:var(--bg-elevated); border:1px solid ${borderColor};">
       <div style="font-family:var(--mono); font-size:11px; color:${borderColor}; letter-spacing:2px; margin-bottom:8px;">${label}</div>
       <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${name} · Lucid · פרופ</div>
@@ -4289,6 +4320,7 @@ function renderCopyTraderSection(d) {
         <span>עסקאות היום: <strong>${a.fills_today||0}</strong></span>
         <span>רווח יומי: <span class="${pnlClass(a.realized_pnl_today)}">${fmt$(a.realized_pnl_today)}</span></span>
       </div>
+      ${multButtons}
     </div>`;
   }).join('');
 
@@ -4366,6 +4398,69 @@ function renderCopyTraderSection(d) {
       <div style="font-family:var(--mono); font-size:11px;">${statusLabel}</div>
     </div>`;
   }).join('');
+}
+
+// ===== COPY CONFIG — multiplier & mode changes =====
+const COPY_CONFIG_URL = 'https://trading-data-proxy.neoray-finance.workers.dev/copy-config';
+
+async function postCopyConfig(body) {
+  const r = await fetch(COPY_CONFIG_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => ({ ok: false, error: 'non-json response' }));
+  if (!r.ok || !data.ok) {
+    throw new Error(data.error || ('HTTP ' + r.status));
+  }
+  return data;
+}
+
+async function changeMultiplier(accountName, value) {
+  const current = (_lastCtData && _lastCtData.copy_trader && _lastCtData.copy_trader.config && _lastCtData.copy_trader.config.multipliers) || {};
+  if (Number(current[accountName]) === value) return;
+  if (!confirm(`לשנות מכפיל של ${accountName} ל-${value}x?`)) return;
+  const newMults = { ...current, [accountName]: value };
+  try {
+    await postCopyConfig({ multipliers: newMults });
+    if (_lastCtData && _lastCtData.copy_trader && _lastCtData.copy_trader.config) {
+      _lastCtData.copy_trader.config.multipliers = newMults;
+      renderCopyTraderSection(_lastCtData);
+    }
+    setTimeout(() => { if (typeof loadLiveData === 'function') loadLiveData(); }, 1500);
+  } catch (e) {
+    alert('שינוי מכפיל נכשל: ' + e.message);
+  }
+}
+
+async function toggleCopyMode(newMode) {
+  if (newMode === 'live') {
+    const answer = prompt(
+      '⚠️  מעבר ל-LIVE MODE\n\n' +
+      'מהרגע הזה הסקריפט יציב הזמנות אמיתיות ב-Tradovate עם כסף אמיתי.\n' +
+      'אין "בטל". כל עסקה שהסקריפט ירשום כ-decision תהיה אמיתית.\n\n' +
+      'הקלד LIVE כדי לאשר:'
+    );
+    if (answer !== 'LIVE') {
+      alert('ביטול — לא עברנו ל-LIVE.');
+      return;
+    }
+    try {
+      await postCopyConfig({ mode: 'live', confirm: 'LIVE' });
+      alert('✅ עברת ל-LIVE MODE. הסקריפט יזהה את השינוי תוך ~10 שניות ויתחיל לבצע.');
+    } catch (e) {
+      alert('מעבר ל-LIVE נכשל: ' + e.message);
+    }
+  } else {
+    if (!confirm('לחזור ל-Dry Run? (הסקריפט יפסיק להציב הזמנות אמיתיות)')) return;
+    try {
+      await postCopyConfig({ mode: 'dry_run' });
+      alert('⏸ חזרנו ל-Dry Run. הסקריפט רק יתעד החלטות, לא יבצע.');
+    } catch (e) {
+      alert('מעבר ל-Dry Run נכשל: ' + e.message);
+    }
+  }
+  setTimeout(() => { if (typeof loadLiveData === 'function') loadLiveData(); }, 1500);
 }
 
 // ===== RENDER: ANALYTICS (aggregate over live trades) =====
