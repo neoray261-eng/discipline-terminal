@@ -4114,27 +4114,19 @@ function _syncedTradeToJournal(st) {
 function mergeAutoTrades(d) {
   if (!d || !Array.isArray(d.trades)) return 0;
   const existing = LS.get('dt_trades', []);
-  const byId = new Map(existing.map(t => [t.id, t]));
-  let added = 0, updated = 0;
-  for (const st of d.trades) {
-    const mapped = _syncedTradeToJournal(st);
-    const prev = byId.get(mapped.id);
-    if (!prev) {
-      existing.push(mapped);
-      byId.set(mapped.id, mapped);
-      added++;
-    } else if (prev.source === 'auto' && (prev.outcome === 'OPEN' || prev.outcome == null) && mapped.outcome && mapped.outcome !== 'OPEN') {
-      prev.outcome = mapped.outcome;
-      prev.exit_price = mapped.exit_price;
-      prev.pnl_usd = mapped.pnl_usd;
-      prev.contracts = mapped.contracts || prev.contracts;
-      updated++;
-    }
-  }
-  if (added > 0 || updated > 0) {
-    localStorage.setItem('dt_trades', JSON.stringify(existing));
-  }
-  return added + updated;
+  // שומרים רק טריידים ידניים — טריידים אוטומטיים נבנים מחדש לפי הסנכרון החי
+  // (אחרת pts_diff ישנים ממיפוי שבור של fills נשארים ומזייפים את ההיסטוריה)
+  const manualOnly = existing.filter(t => t.source !== 'auto');
+  const syncedDates = new Set(d.trades.map(t => t.date).filter(Boolean));
+  const syncedAccounts = new Set(d.trades.map(t => t.account).filter(Boolean));
+  // ...אבל שומרים גם auto trades מתאריכים/חשבונות שהסנכרון הזה לא כיסה, כדי לא לדרוס היסטוריה
+  const autoKeepers = existing.filter(t =>
+    t.source === 'auto' && !(syncedDates.has(t.date) && (!t.account || syncedAccounts.has(t.account)))
+  );
+  const autoFromSync = d.trades.map(_syncedTradeToJournal);
+  const merged = [...manualOnly, ...autoKeepers, ...autoFromSync];
+  localStorage.setItem('dt_trades', JSON.stringify(merged));
+  return autoFromSync.length;
 }
 
 async function manualSync() {
@@ -4688,7 +4680,7 @@ function renderCalendarTab() {
       const d = new Date(yearStart);
       d.setDate(d.getDate() + (w * 7) + dow - yearStart.getDay());
       if (d.getFullYear() !== _calYear) { dayCells.push(null); continue; }
-      const key = d.toISOString().slice(0,10);
+      const key = _localDateKey(d);
       dayCells.push({ key, date: d, dow, ...map[key] });
     }
   }
@@ -4724,10 +4716,10 @@ function renderMonthGrid(map) {
   html += HE_DOW.map(d => `<div>${d}</div>`).join('');
   html += '</div><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">';
   for (let i = 0; i < startDow; i++) html += '<div></div>';
-  const today = new Date().toISOString().slice(0,10);
+  const today = _localDateKey(new Date());
   for (let d = 1; d <= daysInMonth; d++) {
     const dateObj = new Date(_calYear, _calMonth, d);
-    const key = dateObj.toISOString().slice(0,10);
+    const key = _localDateKey(dateObj);
     const info = map[key];
     const isToday = key === today;
     let bg = 'var(--bg-elevated)', content = `<div style="color:var(--text-muted);">${d}</div><div style="color:var(--text-muted);font-size:9px;">—</div>`;
