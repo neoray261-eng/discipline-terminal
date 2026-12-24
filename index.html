@@ -4151,7 +4151,7 @@ function updateSyncButton() {
   const isRunning = localStorage.getItem('dt_sync_state') === 'running';
   if (isRunning) {
     btn.textContent = '■ סגור סנכרון מקומי';
-    btn.href = 'disciplinesync://stop';
+    btn.href = 'disciplinestop://stop';
     btn.title = 'סוגר את הסקריפט ואת הדפדפן שלו (Copy Trader יפסיק להעתיק)';
     btn.style.background = 'rgba(255,71,87,0.12)';
     btn.style.color = 'var(--loss)';
