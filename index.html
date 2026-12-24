@@ -4144,15 +4144,12 @@ async function manualSync() {
   }
 }
 
+// פשוט: הכפתור מתחלף לפי מה שהמשתמש לחץ. 'running' אחרי לחיצה על הפעל, 'stopped' אחרי לחיצה על סגור.
 function updateSyncButton() {
   const btn = document.getElementById('btnLocalSync');
   if (!btn) return;
-  const d = LAST_SYNC_DATA;
-  const gen = d && d.generated_at ? new Date(d.generated_at).getTime() : 0;
-  const ageSec = gen ? (Date.now() - gen) / 1000 : Infinity;
-  // הסנכרון המלא רץ כל 5 דקות (או מיידית בהחלטת העתקה חדשה). אם ה-payload טרי מ-7 דקות = הסקריפט חי.
-  const isLive = ageSec < 420;
-  if (isLive) {
+  const isRunning = localStorage.getItem('dt_sync_state') === 'running';
+  if (isRunning) {
     btn.textContent = '■ סגור סנכרון מקומי';
     btn.href = 'disciplinestop://stop';
     btn.title = 'סוגר את הסקריפט ואת הדפדפן שלו (Copy Trader יפסיק להעתיק)';
@@ -4161,6 +4158,8 @@ function updateSyncButton() {
     btn.style.borderColor = 'var(--loss)';
     btn.onclick = function(e) {
       if (!confirm('לסגור את הסנכרון המקומי? Copy Trader יפסיק להעתיק עד שתפעיל אותו שוב.')) { e.preventDefault(); return false; }
+      localStorage.setItem('dt_sync_state', 'stopped');
+      setTimeout(updateSyncButton, 100);
     };
   } else {
     btn.textContent = '▶ הפעל סנכרון מקומי';
@@ -4169,11 +4168,18 @@ function updateSyncButton() {
     btn.style.background = 'rgba(74,158,255,0.12)';
     btn.style.color = '#4A9EFF';
     btn.style.borderColor = '#4A9EFF';
-    btn.onclick = null;
+    btn.onclick = function() {
+      localStorage.setItem('dt_sync_state', 'running');
+      setTimeout(updateSyncButton, 100);
+    };
   }
 }
-// מרענן את הכפתור כל 5 שניות גם אם אין סנכרון חדש (כדי לזהות שהסקריפט נסגר)
-setInterval(updateSyncButton, 5000);
+// קריאה ראשונית בטעינה כדי לקבוע את מצב הכפתור לפי מה שנשמר
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', updateSyncButton);
+} else {
+  updateSyncButton();
+}
 
 async function loadLiveData() {
   const banner = $('banner');
