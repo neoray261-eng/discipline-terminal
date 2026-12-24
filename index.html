@@ -4545,7 +4545,45 @@ async function toggleCopyMode(newMode) {
 // ===== RENDER: ANALYTICS (aggregate over live trades) =====
 function renderAnalytics(d) {
   _lastAnalyticsData = d;
-  const allTrades = d.trades || [];
+  // מאחדים טריידים מהסנכרון החי (d.trades) + טריידים ידניים ישנים מ-localStorage
+  // ללא כפילות (id ייחודי). ככה הסטיסטיקה והגרף תואמים לטבלת ה-Setup.
+  const syncTrades = d.trades || [];
+  const localTrades = LS.get('dt_trades', []);
+  const seen = new Set();
+  const allTrades = [];
+  for (const t of syncTrades) {
+    const id = t.id || ('auto_' + (t.entry_ts || '') + '_' + (t.account || ''));
+    if (seen.has(id)) continue;
+    seen.add(id);
+    allTrades.push({ ...t, _src: 'sync' });
+  }
+  for (const t of localTrades) {
+    // טריידים אוטומטיים ב-localStorage מתחילים ב-'auto_tp_'; הם כבר בסנכרון, דלג
+    const id = t.id || '';
+    if (seen.has(id) || (id.startsWith('auto_tp_') && syncTrades.length)) continue;
+    // ממפים מבנה journal → trade: outcome, pts_diff משדות ה-journal
+    const mapped = {
+      id: id || ('local_' + Math.random()),
+      entry_ts: t.ts ? new Date(t.ts).toISOString() : (t.date || null),
+      date: t.date,
+      direction: t.direction,
+      contracts: t.contracts,
+      entry_price: t.entry_price,
+      exit_price: t.exit_price,
+      outcome: t.outcome,
+      pnl_usd: t.pnl_usd,
+      playbook_name: t.playbook_name,
+      symbol: t.symbol,
+      account: t.account,
+      pts_diff: (typeof t.pts_diff === 'number') ? t.pts_diff :
+                 ((t.entry_price != null && t.exit_price != null && t.direction)
+                  ? (t.direction === 'LONG' ? t.exit_price - t.entry_price : t.entry_price - t.exit_price)
+                  : null),
+      _src: 'journal',
+    };
+    seen.add(mapped.id);
+    allTrades.push(mapped);
+  }
   const trades = _filterTradesByRange(allTrades, _analyticsRange);
   const rangeLabels = { today: 'היום', week: '7 ימים אחרונים', month: '30 ימים אחרונים', ytd: 'מתחילת השנה', all: 'כל ההיסטוריה' };
   $('analyticsRangeInfo').textContent = `טווח: ${rangeLabels[_analyticsRange]} · ${trades.length}/${allTrades.length} עסקאות`;
@@ -4577,20 +4615,21 @@ function renderAnalytics(d) {
   ).join('');
   $('curveInfo').textContent = `${total} עסקאות · סה"כ ${fmt$(pnlSum)}`;
 
-  // Setup table (will be empty since live trades aren't tagged to playbook yet)
+  // Setup table — על בסיס אותה קבוצה מסוננת (withPnl), ככה עקבי עם ה-KPI למעלה
   const setupTbody = $('setupTable');
-  // Group by playbook if available on manual trades; otherwise show empty
-  if (userManualTrades.length) {
+  if (withPnl.length) {
     const byPb = {};
-    userManualTrades.forEach(t => {
-      const k = t.playbook_name || '—';
+    withPnl.forEach(t => {
+      const k = t.playbook_name || (t._src === 'sync' ? 'סונכרן אוטומטית' : '—');
       if (!byPb[k]) byPb[k] = { n: 0, wins: 0 };
       byPb[k].n++;
       if (t.outcome === 'WIN') byPb[k].wins++;
     });
-    setupTbody.innerHTML = Object.entries(byPb).map(([name,s]) =>
-      `<tr><td>${name}</td><td class="num">${s.n}</td><td class="num ${s.wins/s.n>=0.5?'pnl-positive':''}">${Math.round(s.wins/s.n*100)}%</td></tr>`
-    ).join('');
+    setupTbody.innerHTML = Object.entries(byPb)
+      .sort((a,b) => b[1].n - a[1].n)
+      .map(([name,s]) =>
+        `<tr><td>${name}</td><td class="num">${s.n}</td><td class="num ${s.wins/s.n>=0.5?'pnl-positive':''}">${Math.round(s.wins/s.n*100)}%</td></tr>`
+      ).join('');
   } else {
     setupTbody.innerHTML = '<tr><td colspan="3" class="empty" style="text-align:center;padding:20px;">תיוג ידני של עסקאות יציג כאן ביצועים לפי setup</td></tr>';
   }
