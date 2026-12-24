@@ -4268,10 +4268,26 @@ function renderAccounts(d) {
 
 // ===== RENDER: TRADES TABLE =====
 function renderTradesTable(d) {
-  const trades = (d.trades || []).slice().sort((a,b) => new Date(b.entry_ts) - new Date(a.entry_ts));
-  $('tradesSubtitle').textContent = `${trades.length} עסקאות היום`;
+  const todayKey = _localDateKey(new Date());
+  // סינון לפי תאריך לוקאלי — טריידים של ימים קודמים מוצגים ב"יומן" / "לוח שנה"
+  const todayTrades = (d.trades || []).filter(t => {
+    const dkey = t.date || (t.entry_ts ? _localDateKey(new Date(t.entry_ts)) : null);
+    return dkey === todayKey;
+  });
+  const trades = todayTrades.slice().sort((a,b) => new Date(b.entry_ts) - new Date(a.entry_ts));
+  // אם אין טריידים היום אבל יש סנכרון מאתמול — נוציא הודעה ברורה שהסקריפט עוד לא רץ היום
+  const syncLocal = d.generated_at ? _localDateKey(new Date(d.generated_at)) : null;
+  const subtitleTxt = trades.length
+    ? `${trades.length} עסקאות היום`
+    : (syncLocal && syncLocal !== todayKey
+        ? `אין עסקאות היום · הסנכרון האחרון מ-${syncLocal}`
+        : `אין עסקאות היום`);
+  $('tradesSubtitle').textContent = subtitleTxt;
   if (!trades.length) {
-    $('tradesTable').innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">אין עסקאות היום</td></tr>';
+    const msg = (syncLocal && syncLocal !== todayKey)
+      ? `אין עסקאות היום · לחץ <strong>▶ הפעל סנכרון מקומי</strong> להתחיל יום מסחר חדש`
+      : 'אין עסקאות היום';
+    $('tradesTable').innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:20px;">${msg}</td></tr>`;
     return;
   }
   $('tradesTable').innerHTML = trades.map(t => {
