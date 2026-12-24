@@ -4199,8 +4199,8 @@ async function loadLiveData() {
     const nowLocal = _localDateKey(new Date());
     d._stale_day = syncLocal !== nowLocal;
     if (d._stale_day) {
+      // מאפסים ספירות "של היום" בלבד — הטריידים ההיסטוריים נשארים לאנליטיקה/לוח/יומן
       (d.accounts || []).forEach(a => { a.fills_today = 0; a.realized_pnl_today = 0; });
-      d.trades = (d.trades || []).filter(t => (t.date || '').slice(0,10) === nowLocal);
     }
     const addedFromSync = mergeAutoTrades(d);
     LAST_SYNC_DATA = d;
