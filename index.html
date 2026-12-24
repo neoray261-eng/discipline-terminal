@@ -789,6 +789,15 @@ section { margin-bottom: 40px; padding-top: 10px; }
       <!-- Smart Alerts -->
       <div id="ctAlertsBox" style="margin-top:12px;"></div>
 
+      <!-- Slippage chart: פער בין מקור ליעד לכל העתקה -->
+      <div class="card" style="margin-top:12px; padding:14px;" id="slippageCard">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <div class="card-title" style="margin:0;">⚡ פער העתקה (slippage) · מקור ↔ יעד</div>
+          <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);" id="slippageSummary">—</div>
+        </div>
+        <div id="slippageChart" style="min-height:120px;"></div>
+      </div>
+
       <!-- Decisions log with filters -->
       <div class="card" style="margin-top:12px; padding:0;">
         <div class="card-title" style="padding:12px 14px; margin:0; display:flex; justify-content:space-between; align-items:center;">
@@ -4315,9 +4324,159 @@ function renderTradesTable(d) {
 // ===== RENDER: COPY TRADER PRO =====
 let _ctFilter = 'all';
 let _lastCtData = null;
+// ===== COPY TRADER NOTIFICATIONS =====
+// מפעילים ביפ + Notification כשהעתקה אמיתית מתבצעת. כל ts מוצלח מסומן כ"כבר הודענו".
+function _playCopyBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1320, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.4);
+  } catch (e) { /* audio blocked by browser */ }
+}
+function _showCopyNotification(exec) {
+  if (!('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+  const req = exec.result && exec.result.request;
+  if (!req) return;
+  const sym = req.symbol || ('cid ' + req.contractId);
+  const title = `🔥 העתקה ${exec.result.ok ? 'הצליחה' : 'נכשלה'} · ${req.action} ${req.orderQty} ${sym}`;
+  const body = `יעד: ${req.accountSpec}  ·  ${exec.result.ok ? 'orderId=' + (exec.result.data && exec.result.data.orderId) : 'status=' + exec.result.status}`;
+  try { new Notification(title, { body, icon: 'icon.png', tag: 'copy-' + exec.ts }); } catch (e) {}
+}
+function _notifyNewExecs(ct) {
+  const execs = (ct && ct.recent_exec) || [];
+  if (!execs.length) return;
+  const seen = new Set(JSON.parse(localStorage.getItem('dt_notified_execs') || '[]'));
+  const fresh = execs.filter(e => !seen.has(e.ts));
+  // כשטעונים לראשונה אחרי F5 — לסמן הכל כ"כבר ראינו" כדי שלא ילך ביפ רטרואקטיבי
+  if (seen.size === 0) {
+    execs.forEach(e => seen.add(e.ts));
+    localStorage.setItem('dt_notified_execs', JSON.stringify([...seen].slice(-100)));
+    return;
+  }
+  for (const e of fresh) {
+    _playCopyBeep();
+    _showCopyNotification(e);
+    seen.add(e.ts);
+  }
+  if (fresh.length) {
+    localStorage.setItem('dt_notified_execs', JSON.stringify([...seen].slice(-100)));
+  }
+}
+
+// ===== SLIPPAGE CHART =====
+// לכל exec שהצליח, מנסים לקשר trade מקור + trade יעד באותה חלון־זמן ולחשב slippage בנקודות.
+function _computeSlippageRows(d) {
+  const ct = d && d.copy_trader;
+  if (!ct || !ct.recent_exec || !ct.recent_exec.length) return [];
+  const execs = ct.recent_exec.filter(e => e && e.result && e.result.ok);
+  if (!execs.length) return [];
+  const trades = (d.trades || []).filter(t => t && t.entry_price && t.entry_ts);
+  if (!trades.length) return execs.map(e => ({ exec: e, source_price: null, target_price: null, slippage: null }));
+  const srcAccount = ct.detected_accounts && ct.detected_accounts[0];
+  const rows = [];
+  for (const e of execs) {
+    const req = (e.result && e.result.request) || {};
+    const action = (req.action || '').toUpperCase();
+    const direction = action === 'BUY' ? 1 : action === 'SELL' ? -1 : 0;
+    if (!direction) continue;
+    const execMs = new Date(e.ts).getTime();
+    // חיפוש trade של היעד באזור ה-timestamp של ההעתקה (+/- 2 דקות). מזהים לפי account השם וכיוון.
+    const tgtName = e.target;
+    const matchDir = direction === 1 ? 'LONG' : 'SHORT';
+    const near = (t) => Math.abs(new Date(t.entry_ts).getTime() - execMs) < 2 * 60 * 1000;
+    const tgtTrade = trades.find(t => t.account && t.account.indexOf(tgtName) !== -1 && t.direction === matchDir && near(t));
+    const srcTrade = srcAccount
+      ? trades.find(t => t.account && t.account.indexOf(srcAccount) !== -1 && t.direction === matchDir && near(t))
+      : null;
+    const src_p = srcTrade && srcTrade.entry_price;
+    const tgt_p = tgtTrade && tgtTrade.entry_price;
+    let slippage = null;
+    if (src_p && tgt_p) {
+      // Slippage > 0 = היעד שילם יותר ביקר (רע לנו ב-BUY, טוב ב-SELL). מציגים חתום לפי כיוון שמוכיח את הפער הכספי.
+      slippage = (tgt_p - src_p) * direction;
+    }
+    rows.push({ exec: e, source_price: src_p, target_price: tgt_p, slippage, ts: e.ts, action, qty: req.orderQty, symbol: req.symbol });
+  }
+  return rows;
+}
+function renderSlippageChart(d) {
+  const el = document.getElementById('slippageChart');
+  const sumEl = document.getElementById('slippageSummary');
+  if (!el) return;
+  const rows = _computeSlippageRows(d).slice(-20);
+  const matched = rows.filter(r => r.slippage !== null);
+  if (!rows.length) {
+    el.innerHTML = '<div class="empty" style="text-align:center;padding:20px;color:var(--text-muted);">אין העתקות אחרונות למדוד</div>';
+    sumEl.textContent = '—';
+    return;
+  }
+  if (!matched.length) {
+    el.innerHTML = '<div class="empty" style="text-align:center;padding:20px;color:var(--text-muted);">' + rows.length + ' העתקות — אין עדיין fills תואמים לחישוב הפער</div>';
+    sumEl.textContent = rows.length + ' העתקות · ממתין לסנכרון fills';
+    return;
+  }
+  const abs = matched.map(r => Math.abs(r.slippage));
+  const maxAbs = Math.max(0.25, ...abs);
+  const avg = matched.reduce((a, r) => a + r.slippage, 0) / matched.length;
+  const avgAbs = matched.reduce((a, r) => a + Math.abs(r.slippage), 0) / matched.length;
+  const worst = matched.reduce((w, r) => Math.abs(r.slippage) > Math.abs(w.slippage || 0) ? r : w, matched[0]);
+  sumEl.innerHTML = `${matched.length}/${rows.length} תואמו · ממוצע: <span class="${avg > 0 ? 'pnl-negative' : 'pnl-positive'}">${avg >= 0 ? '+' : ''}${avg.toFixed(2)} נק'</span> · |ממוצע|: ${avgAbs.toFixed(2)} · גרוע: ${worst.slippage >= 0 ? '+' : ''}${worst.slippage.toFixed(2)}`;
+  // bar per row, centered on zero line
+  const bars = rows.map(r => {
+    const t = new Date(r.ts);
+    const hhmm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+    if (r.slippage === null) {
+      return `<div style="display:grid; grid-template-columns:50px 1fr 90px; gap:8px; align-items:center; padding:3px 0;">
+        <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${hhmm}</div>
+        <div style="height:14px; background:var(--bg-elevated); border:1px dashed var(--border);"></div>
+        <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted); text-align:left;">אין fill תואם</div>
+      </div>`;
+    }
+    const pct = Math.min(100, Math.abs(r.slippage) / maxAbs * 50);
+    const isBad = r.slippage > 0;
+    const color = isBad ? 'var(--loss)' : 'var(--profit)';
+    const barLeft = isBad ? '50%' : (50 - pct) + '%';
+    return `<div style="display:grid; grid-template-columns:50px 1fr 90px; gap:8px; align-items:center; padding:3px 0;">
+      <div style="font-family:var(--mono); font-size:11px; color:var(--text-muted);">${hhmm}</div>
+      <div style="position:relative; height:14px; background:var(--bg-elevated); border:1px solid var(--border);">
+        <div style="position:absolute; left:50%; top:0; bottom:0; width:1px; background:var(--text-muted); opacity:0.5;"></div>
+        <div style="position:absolute; top:0; bottom:0; left:${barLeft}; width:${pct}%; background:${color}; opacity:0.85;" title="${r.action} ${r.qty} ${r.symbol || ''}: ${r.source_price} → ${r.target_price}"></div>
+      </div>
+      <div style="font-family:var(--mono); font-size:11px; color:${color}; text-align:left;">${r.slippage >= 0 ? '+' : ''}${r.slippage.toFixed(2)} נק'</div>
+    </div>`;
+  }).join('');
+  el.innerHTML = `
+    <div style="display:grid; grid-template-columns:50px 1fr 90px; gap:8px; margin-bottom:6px;">
+      <div style="font-family:var(--mono); font-size:10px; color:var(--text-muted); letter-spacing:1px;">זמן</div>
+      <div style="font-family:var(--mono); font-size:10px; color:var(--text-muted); text-align:center; letter-spacing:1px;">← טוב לנו · 0 · גרוע לנו →</div>
+      <div style="font-family:var(--mono); font-size:10px; color:var(--text-muted); text-align:left; letter-spacing:1px;">פער</div>
+    </div>
+    ${bars}
+  `;
+}
+
+// בקשת הרשאה לדסקטופ-נוטיפיקיישן בפעם הראשונה
+if ('Notification' in window && Notification.permission === 'default') {
+  // מחכים לאינטראקציית משתמש כדי לא להיות פולשניים
+  document.addEventListener('click', function askOnce() {
+    document.removeEventListener('click', askOnce);
+    try { Notification.requestPermission(); } catch (e) {}
+  }, { once: true });
+}
+
 function renderCopyTraderSection(d) {
   _lastCtData = d;
   const ct = d.copy_trader;
+  _notifyNewExecs(ct);
+  try { renderSlippageChart(d); } catch (e) { console.warn('slippage chart failed', e); }
   const dot = $('ctLiveDot');
   const status = $('ctStatus');
   if (!ct || !ct.config || !ct.config.enabled) {
