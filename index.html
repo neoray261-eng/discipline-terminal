@@ -4150,8 +4150,8 @@ function updateSyncButton() {
   const d = LAST_SYNC_DATA;
   const gen = d && d.generated_at ? new Date(d.generated_at).getTime() : 0;
   const ageSec = gen ? (Date.now() - gen) / 1000 : Infinity;
-  // הפייתון עושה fast_copy_check כל 2 שניות, סנכרון מלא כל 5 דק'. אם ה-payload טרי מ-30 שנ' = רץ.
-  const isLive = ageSec < 30;
+  // הסנכרון המלא רץ כל 5 דקות (או מיידית בהחלטת העתקה חדשה). אם ה-payload טרי מ-7 דקות = הסקריפט חי.
+  const isLive = ageSec < 420;
   if (isLive) {
     btn.textContent = '■ סגור סנכרון מקומי';
     btn.href = 'disciplinestop://stop';
