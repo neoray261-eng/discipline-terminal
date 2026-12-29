@@ -308,6 +308,10 @@ section { margin-bottom: 40px; padding-top: 10px; }
 /* Journal table rows */
 .jr-row { cursor: pointer; }
 .jr-row:hover td { background: rgba(255,140,0,0.05); }
+.jr-edit { position: relative; cursor: text; border-bottom: 1px dotted var(--border); }
+.jr-edit:hover { background: rgba(255,140,0,0.12) !important; border-bottom-color: var(--accent); }
+.jr-edit:hover::after { content: '✎'; font-size: 9px; color: var(--accent); position: absolute; top: 2px; left: 4px; opacity: 0.7; }
+.jr-edit-input { width: 80px; padding: 3px 6px; background: var(--bg-elevated); color: var(--accent); border: 1px solid var(--accent); font-family: var(--mono); text-align: center; font-weight: 700; }
 
 /* Screenshot thumbnails */
 .shot-thumb { width: 36px; height: 36px; object-fit: cover; border: 1px solid var(--border); cursor: pointer; }
@@ -3706,17 +3710,19 @@ function updatePosCalc() {
       <div class="kpi"><div class="kpi-label">רווח אם יעד</div><div class="kpi-value pnl-positive">+$${potentialWin.toFixed(0)}</div></div>
     </div>
   `;
-  // Update RR check
-  _entryState.checks.rr = rr >= 2;
+  // Auto-check RR when it crosses the threshold; never auto-uncheck
+  if (rr >= 2) _entryState.checks.rr = true;
   renderEntryChecklist();
   renderEntrySubmit();
 }
 
 function renderEntryChecklist() {
-  // Auto-check items based on current state
-  _entryState.checks.pb = !!_entryState.playbookId;
-  _entryState.checks.suds = todaySuds !== null && todaySuds <= settings.sudsMax;
-  _entryState.checks.window = currentWindow && currentWindow.type === 'allow';
+  // Auto-check only when the underlying state is satisfied; never auto-UNCHECK,
+  // so a manual click sticks. Real discipline is still enforced at submit time
+  // by `locked` in renderEntrySubmit (SUDS, cooldown, trading window).
+  if (_entryState.playbookId) _entryState.checks.pb = true;
+  if (todaySuds !== null && todaySuds <= settings.sudsMax) _entryState.checks.suds = true;
+  if (currentWindow && currentWindow.type === 'allow') _entryState.checks.window = true;
   const host = $('entryChecklist');
   if (!host) return;
   host.innerHTML = ENTRY_CHECKLIST.map(it => {
@@ -3864,14 +3870,55 @@ function renderJournalTab() {
         <td class="${t.direction==='LONG'?'pnl-positive':'pnl-negative'}">${t.direction||'—'}</td>
         <td class="num">${t.entry_price||'—'}</td>
         <td style="font-size:11px;">${(t.playbook_name||'—').slice(0,18)}</td>
-        <td class="num">${(t.rr||0).toFixed(1)}</td>
-        <td class="num ${(t.pnl_usd||0)>0?'pnl-positive':(t.pnl_usd||0)<0?'pnl-negative':''}">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>
+        <td class="num jr-edit" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'rr', this);" title="דאבל-קליק לעריכה">${(t.rr||0).toFixed(1)}</td>
+        <td class="num jr-edit ${(t.pnl_usd||0)>0?'pnl-positive':(t.pnl_usd||0)<0?'pnl-negative':''}" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'pnl_usd', this);" title="דאבל-קליק לעריכה">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>
         <td>${outcomeCell}</td>
         <td>${gradeCell}</td>
         <td>${shotCell}</td>
       </tr>`;
     }).join('')}</tbody>
   </table>`;
+}
+
+function editJournalCell(tradeId, field, cellEl) {
+  const trades = LS.get('dt_trades', []);
+  const idx = trades.findIndex(x => x.id === tradeId);
+  if (idx < 0) return;
+  const current = trades[idx][field];
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.step = field === 'rr' ? '0.1' : '0.01';
+  input.className = 'jr-edit-input';
+  input.value = current != null ? current : '';
+  input.onclick = (e) => e.stopPropagation();
+  input.ondblclick = (e) => e.stopPropagation();
+  let committed = false;
+  const commit = () => {
+    if (committed) return;
+    committed = true;
+    const raw = input.value.trim();
+    const newVal = raw === '' ? 0 : parseFloat(raw);
+    if (!isNaN(newVal) && newVal !== current) {
+      trades[idx][field] = newVal;
+      // אם עדכנו P&L בעסקה שעדיין OPEN — נסמן תוצאה אוטומטית
+      if (field === 'pnl_usd' && (trades[idx].outcome === 'OPEN' || trades[idx].outcome == null)) {
+        trades[idx].outcome = newVal > 0 ? 'WIN' : newVal < 0 ? 'LOSS' : 'BE';
+      }
+      // מסמן auto trade כערוכה כדי שהסנכרון הבא לא ידרוס את העריכה
+      if (trades[idx].source === 'auto') trades[idx].user_edited = true;
+      localStorage.setItem('dt_trades', JSON.stringify(trades));
+    }
+    renderJournalTab();
+  };
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); committed = true; renderJournalTab(); }
+  });
+  cellEl.innerHTML = '';
+  cellEl.appendChild(input);
+  input.focus();
+  input.select();
 }
 
 function _tradeShotsV2(t) {
@@ -4041,6 +4088,8 @@ function saveReviewV2() {
   t.mistake_tags = Array.from(document.querySelectorAll('#r_tags .t.on')).map(e => e.dataset.tag);
   t.review_notes = $('r_notes').value;
   t.screenshots = _pendingShots.slice();
+  // מסמן auto trade כערוכה כדי שהסנכרון הבא לא ידרוס את העריכה
+  if (t.source === 'auto') t.user_edited = true;
   trades[i] = t;
   localStorage.setItem('dt_trades', JSON.stringify(trades));
   closeReviewV2();
@@ -4049,7 +4098,15 @@ function saveReviewV2() {
 
 function deleteTradeV2(id) {
   if (!confirm('בטוח למחוק את העסקה?')) return;
-  const trades = LS.get('dt_trades', []).filter(x => x.id !== id);
+  const all = LS.get('dt_trades', []);
+  const target = all.find(x => x.id === id);
+  // עסקה אוטומטית — נסמן כמחוקה, אחרת הסנכרון הבא יחזיר אותה
+  if (target && target.source === 'auto') {
+    const deleted = LS.get('dt_auto_deleted', {});
+    deleted[id] = true;
+    localStorage.setItem('dt_auto_deleted', JSON.stringify(deleted));
+  }
+  const trades = all.filter(x => x.id !== id);
   localStorage.setItem('dt_trades', JSON.stringify(trades));
   closeReviewV2();
   renderJournalTab();
@@ -4123,17 +4180,24 @@ function _syncedTradeToJournal(st) {
 function mergeAutoTrades(d) {
   if (!d || !Array.isArray(d.trades)) return 0;
   const existing = LS.get('dt_trades', []);
-  // שומרים רק טריידים ידניים — טריידים אוטומטיים נבנים מחדש לפי הסנכרון החי
-  // (אחרת pts_diff ישנים ממיפוי שבור של fills נשארים ומזייפים את ההיסטוריה)
+  const deletedIds = LS.get('dt_auto_deleted', {});
+  // ידניות נשמרות תמיד
   const manualOnly = existing.filter(t => t.source !== 'auto');
+  // auto שהמשתמש ערך — שומרים כמות שהם, לא בונים מחדש (אחרת R:R / P&L / grade וכו' יידרסו)
+  const editedAutos = existing.filter(t => t.source === 'auto' && t.user_edited);
+  const editedIds = new Set(editedAutos.map(t => t.id));
   const syncedDates = new Set(d.trades.map(t => t.date).filter(Boolean));
   const syncedAccounts = new Set(d.trades.map(t => t.account).filter(Boolean));
-  // ...אבל שומרים גם auto trades מתאריכים/חשבונות שהסנכרון הזה לא כיסה, כדי לא לדרוס היסטוריה
+  // auto לא ערוכות מתאריכים/חשבונות שהסנכרון הזה לא כיסה — שומרים כדי לא לדרוס היסטוריה
   const autoKeepers = existing.filter(t =>
-    t.source === 'auto' && !(syncedDates.has(t.date) && (!t.account || syncedAccounts.has(t.account)))
+    t.source === 'auto' && !t.user_edited &&
+    !(syncedDates.has(t.date) && (!t.account || syncedAccounts.has(t.account)))
   );
-  const autoFromSync = d.trades.map(_syncedTradeToJournal);
-  const merged = [...manualOnly, ...autoKeepers, ...autoFromSync];
+  // מהסנכרון: מדלגים על מחוקות ועל ערוכות (אלו כבר מוחזקות לעיל)
+  const autoFromSync = d.trades
+    .map(_syncedTradeToJournal)
+    .filter(t => !deletedIds[t.id] && !editedIds.has(t.id));
+  const merged = [...manualOnly, ...editedAutos, ...autoKeepers, ...autoFromSync];
   localStorage.setItem('dt_trades', JSON.stringify(merged));
   return autoFromSync.length;
 }
