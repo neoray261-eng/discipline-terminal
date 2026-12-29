@@ -3844,29 +3844,46 @@ function _aggregateFillTrades(trades) {
 }
 
 function _mergeFillCluster(cluster) {
-  // user_edited fills are kept as-is, non-edited fills are merged
-  const edited = cluster.filter(t => t.user_edited);
-  const toMerge = cluster.filter(t => !t.user_edited);
-  const result = [...edited];
-  if (toMerge.length === 1) result.push(toMerge[0]);
-  else if (toMerge.length > 1) {
-    const totalContracts = toMerge.reduce((s, t) => s + (t.contracts || 1), 0);
-    const wAvg = (fn) => toMerge.reduce((s, t) => s + (fn(t) || 0) * (t.contracts || 1), 0) / Math.max(totalContracts, 1);
-    const totalPnl = toMerge.reduce((s, t) => s + (t.pnl_usd || 0), 0);
-    const first = toMerge[0];
-    result.push({
-      ...first,
-      id: 'agg_' + first.id,
-      entry_price: wAvg(t => t.entry_price),
-      exit_price: wAvg(t => t.exit_price),
-      contracts: totalContracts,
-      pnl_usd: totalPnl,
-      outcome: totalPnl > 0 ? 'WIN' : totalPnl < 0 ? 'LOSS' : 'BE',
-      _aggregated_from: toMerge.length,
-      _underlying_id: first.id,
-    });
-  }
-  return result;
+  if (cluster.length === 1) return [cluster[0]];
+  const sorted = [...cluster].sort((a, b) => (a.ts||0) - (b.ts||0));
+  const edited = sorted.filter(t => t.user_edited);
+  const totalContracts = sorted.reduce((s, t) => s + (t.contracts || 1), 0);
+  const wAvg = (fn) => sorted.reduce((s, t) => s + (fn(t) || 0) * (t.contracts || 1), 0) / Math.max(totalContracts, 1);
+  const totalPnl = sorted.reduce((s, t) => s + (t.pnl_usd || 0), 0);
+  const first = sorted[0];
+  // Carry over user edits from any edited fill in the cluster
+  const tagSet = new Set();
+  const shots = [];
+  const notes = [];
+  let bestRR = 0, bestGrade = null, bestPlan = null, bestExitSuds = null;
+  edited.forEach(t => {
+    (t.mistake_tags || []).forEach(tag => tagSet.add(tag));
+    (t.screenshots || []).forEach(s => shots.push(s));
+    if (t.review_notes) notes.push(t.review_notes);
+    if (t.rr && !bestRR) bestRR = t.rr;
+    if (t.execution_grade && !bestGrade) bestGrade = t.execution_grade;
+    if (t.followed_plan != null && bestPlan == null) bestPlan = t.followed_plan;
+    if (t.exit_suds != null && bestExitSuds == null) bestExitSuds = t.exit_suds;
+  });
+  return [{
+    ...first,
+    id: 'agg_' + first.id,
+    entry_price: wAvg(t => t.entry_price),
+    exit_price: wAvg(t => t.exit_price),
+    contracts: totalContracts,
+    pnl_usd: totalPnl,
+    outcome: totalPnl > 0 ? 'WIN' : totalPnl < 0 ? 'LOSS' : 'BE',
+    rr: bestRR,
+    execution_grade: bestGrade,
+    followed_plan: bestPlan,
+    exit_suds: bestExitSuds,
+    review_notes: notes.join('\n---\n'),
+    mistake_tags: [...tagSet],
+    screenshots: shots,
+    _aggregated_from: sorted.length,
+    _underlying_id: (edited[0] || first).id,
+    _has_edits: edited.length > 0,
+  }];
 }
 let _reviewTradeId = null;
 let _pendingShots = [];
