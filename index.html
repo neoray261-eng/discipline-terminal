@@ -1061,12 +1061,11 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <section class="tab-section" data-tab="journal">
       <div class="section-header">
         <div class="section-title">יומן · <span id="journalCount">—</span> עסקאות</div>
-        <div style="display:flex;gap:6px;align-items:center;" id="journalFilters">
+        <div style="display:flex;gap:6px;" id="journalFilters">
           <button class="btn active" data-range="today">היום</button>
           <button class="btn" data-range="week">שבוע</button>
           <button class="btn" data-range="month">חודש</button>
           <button class="btn" data-range="all">הכל</button>
-          <button class="btn" id="btnShowTarget" style="margin-right:12px;" title="ברירת מחדל: רק עסקאות של חשבון המקור. לחץ כדי לכלול גם עסקאות המראה בחשבון היעד.">🪞 הראה יעד</button>
         </div>
       </div>
       <div class="card" style="padding:0;" id="journalTable"></div>
@@ -3808,7 +3807,6 @@ function submitEntryV2() {
 
 // ===== JOURNAL TAB =====
 let _journalRange = 'today';
-let _journalShowTarget = false;
 
 function _journalGetSourceAccount() {
   const d = LAST_SYNC_DATA;
@@ -3915,9 +3913,10 @@ function renderJournalTab() {
     const cutoff = new Date(now); cutoff.setDate(cutoff.getDate() - 30);
     trades = trades.filter(t => new Date(t.date) >= cutoff);
   }
-  // Hide target-account mirror fills by default (noise — same as source with multiplier)
+  // Journal shows ONLY the source account. Target-account mirror fills
+  // are system echoes, not Nehorai's own trades — they belong elsewhere.
   const srcAccount = _journalGetSourceAccount();
-  if (!_journalShowTarget && srcAccount) {
+  if (srcAccount) {
     trades = trades.filter(t => t.source !== 'auto' || !t.account || t.account === srcAccount);
   }
   // Merge consecutive same-direction fills into one logical trade
@@ -4217,18 +4216,6 @@ document.querySelectorAll('#journalFilters .btn[data-range]').forEach(b => {
     renderJournalTab();
   });
 });
-
-// Toggle: hide/show mirror target-account trades
-(function wireShowTargetBtn() {
-  const btn = document.getElementById('btnShowTarget');
-  if (!btn) return;
-  btn.addEventListener('click', () => {
-    _journalShowTarget = !_journalShowTarget;
-    btn.classList.toggle('active', _journalShowTarget);
-    btn.textContent = _journalShowTarget ? '🙈 הסתר יעד' : '🪞 הראה יעד';
-    renderJournalTab();
-  });
-})();
 
 // Analytics filter buttons
 let _analyticsRange = 'all';
