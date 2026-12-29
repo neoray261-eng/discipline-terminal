@@ -3919,8 +3919,9 @@ function renderJournalTab() {
   if (srcAccount) {
     trades = trades.filter(t => t.source !== 'auto' || !t.account || t.account === srcAccount);
   }
-  // Merge consecutive same-direction fills into one logical trade
-  trades = _aggregateFillTrades(trades);
+  // No aggregation: show fills exactly as the broker reports them.
+  // Synthesized rows (×N badge, weighted-avg prices, summed PnL) were
+  // confusing because they didn't match Tradovate's own reporting.
   trades.sort((a,b) => (b.ts||0) - (a.ts||0));
   $('journalCount').textContent = trades.length;
   const host = $('journalTable');
@@ -3948,25 +3949,14 @@ function renderJournalTab() {
       const gradeCell = t.execution_grade
         ? `<span class="status-pill ${t.execution_grade==='A'?'status-active':t.execution_grade==='B'?'status-testing':''}" ${t.execution_grade==='C'?'style="color:var(--loss);border-color:var(--loss);"':''}>${t.execution_grade}</span>`
         : '—';
-      const openId = t._underlying_id || t.id;
-      const aggBadge = t._aggregated_from ? ` <span style="color:var(--accent);font-size:10px;font-weight:700;" title="מאוחד מ-${t._aggregated_from} fills">×${t._aggregated_from}</span>` : '';
-      const entryDisplay = t._aggregated_from ? (t.entry_price||0).toFixed(2) : (t.entry_price||'—');
-      // aggregated rows: not inline-editable (would need to split back to individual fills)
-      const rrCell = t._aggregated_from
-        ? `<td class="num" title="שורה מאוחדת — ערוך בחלון הסקירה">${(t.rr||0).toFixed(1)}</td>`
-        : `<td class="num jr-edit" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'rr', this);" title="דאבל-קליק לעריכה">${(t.rr||0).toFixed(1)}</td>`;
-      const pnlClassStr = (t.pnl_usd||0)>0?'pnl-positive':(t.pnl_usd||0)<0?'pnl-negative':'';
-      const pnlCell = t._aggregated_from
-        ? `<td class="num ${pnlClassStr}" title="שורה מאוחדת — ערוך בחלון הסקירה">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>`
-        : `<td class="num jr-edit ${pnlClassStr}" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'pnl_usd', this);" title="דאבל-קליק לעריכה">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>`;
-      return `<tr class="jr-row" onclick="openReviewV2('${openId}')">
-        <td class="num">${autoIcon}${(t.date||'').slice(5)} ${new Date(t.ts||0).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}${aggBadge}</td>
+      return `<tr class="jr-row" onclick="openReviewV2('${t.id}')">
+        <td class="num">${autoIcon}${(t.date||'').slice(5)} ${new Date(t.ts||0).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}</td>
         <td class="num">${t.symbol||'—'}</td>
         <td class="${t.direction==='LONG'?'pnl-positive':'pnl-negative'}">${t.direction||'—'}</td>
-        <td class="num">${entryDisplay}</td>
+        <td class="num">${t.entry_price||'—'}</td>
         <td style="font-size:11px;">${(t.playbook_name||'—').slice(0,18)}</td>
-        ${rrCell}
-        ${pnlCell}
+        <td class="num jr-edit" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'rr', this);" title="דאבל-קליק לעריכה">${(t.rr||0).toFixed(1)}</td>
+        <td class="num jr-edit ${(t.pnl_usd||0)>0?'pnl-positive':(t.pnl_usd||0)<0?'pnl-negative':''}" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'pnl_usd', this);" title="דאבל-קליק לעריכה">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>
         <td>${outcomeCell}</td>
         <td>${gradeCell}</td>
         <td>${shotCell}</td>
