@@ -1061,11 +1061,12 @@ section { margin-bottom: 40px; padding-top: 10px; }
     <section class="tab-section" data-tab="journal">
       <div class="section-header">
         <div class="section-title">יומן · <span id="journalCount">—</span> עסקאות</div>
-        <div style="display:flex;gap:6px;" id="journalFilters">
+        <div style="display:flex;gap:6px;align-items:center;" id="journalFilters">
           <button class="btn active" data-range="today">היום</button>
           <button class="btn" data-range="week">שבוע</button>
           <button class="btn" data-range="month">חודש</button>
           <button class="btn" data-range="all">הכל</button>
+          <button class="btn" id="btnShowTarget" style="margin-right:12px;" title="ברירת מחדל: רק עסקאות של חשבון המקור. לחץ כדי לכלול גם עסקאות המראה בחשבון היעד.">🪞 הראה יעד</button>
         </div>
       </div>
       <div class="card" style="padding:0;" id="journalTable"></div>
@@ -3807,6 +3808,66 @@ function submitEntryV2() {
 
 // ===== JOURNAL TAB =====
 let _journalRange = 'today';
+let _journalShowTarget = false;
+
+function _journalGetSourceAccount() {
+  const d = LAST_SYNC_DATA;
+  if (!d || !d.copy_trader) return null;
+  const cfg = d.copy_trader.config || {};
+  if (cfg.source_account) return cfg.source_account;
+  const detected = d.copy_trader.detected_accounts || [];
+  return detected[0] || null;
+}
+
+// groups consecutive same-account/symbol/direction fills into one logical trade
+function _aggregateFillTrades(trades) {
+  const manual = trades.filter(t => t.source !== 'auto');
+  const auto = trades.filter(t => t.source === 'auto');
+  const groups = {};
+  auto.forEach(t => {
+    const key = `${t.account||'_'}|${t.symbol||'_'}|${t.direction||'_'}|${(t.date||'').slice(0,10)}`;
+    (groups[key] = groups[key] || []).push(t);
+  });
+  const out = [];
+  const WINDOW_MS = 5 * 60 * 1000; // same-cluster if fills are within 5 minutes
+  for (const group of Object.values(groups)) {
+    group.sort((a, b) => (a.ts||0) - (b.ts||0));
+    let cluster = [group[0]];
+    for (let i = 1; i < group.length; i++) {
+      const gap = (group[i].ts||0) - (cluster[cluster.length-1].ts||0);
+      if (gap <= WINDOW_MS) cluster.push(group[i]);
+      else { out.push(..._mergeFillCluster(cluster)); cluster = [group[i]]; }
+    }
+    out.push(..._mergeFillCluster(cluster));
+  }
+  return [...manual, ...out];
+}
+
+function _mergeFillCluster(cluster) {
+  // user_edited fills are kept as-is, non-edited fills are merged
+  const edited = cluster.filter(t => t.user_edited);
+  const toMerge = cluster.filter(t => !t.user_edited);
+  const result = [...edited];
+  if (toMerge.length === 1) result.push(toMerge[0]);
+  else if (toMerge.length > 1) {
+    const totalContracts = toMerge.reduce((s, t) => s + (t.contracts || 1), 0);
+    const wAvg = (fn) => toMerge.reduce((s, t) => s + (fn(t) || 0) * (t.contracts || 1), 0) / Math.max(totalContracts, 1);
+    const totalPnl = toMerge.reduce((s, t) => s + (t.pnl_usd || 0), 0);
+    const first = toMerge[0];
+    result.push({
+      ...first,
+      id: 'agg_' + first.id,
+      entry_price: wAvg(t => t.entry_price),
+      exit_price: wAvg(t => t.exit_price),
+      contracts: totalContracts,
+      pnl_usd: totalPnl,
+      outcome: totalPnl > 0 ? 'WIN' : totalPnl < 0 ? 'LOSS' : 'BE',
+      _aggregated_from: toMerge.length,
+      _underlying_id: first.id,
+    });
+  }
+  return result;
+}
 let _reviewTradeId = null;
 let _pendingShots = [];
 
@@ -3837,6 +3898,13 @@ function renderJournalTab() {
     const cutoff = new Date(now); cutoff.setDate(cutoff.getDate() - 30);
     trades = trades.filter(t => new Date(t.date) >= cutoff);
   }
+  // Hide target-account mirror fills by default (noise — same as source with multiplier)
+  const srcAccount = _journalGetSourceAccount();
+  if (!_journalShowTarget && srcAccount) {
+    trades = trades.filter(t => t.source !== 'auto' || !t.account || t.account === srcAccount);
+  }
+  // Merge consecutive same-direction fills into one logical trade
+  trades = _aggregateFillTrades(trades);
   trades.sort((a,b) => (b.ts||0) - (a.ts||0));
   $('journalCount').textContent = trades.length;
   const host = $('journalTable');
@@ -3864,14 +3932,25 @@ function renderJournalTab() {
       const gradeCell = t.execution_grade
         ? `<span class="status-pill ${t.execution_grade==='A'?'status-active':t.execution_grade==='B'?'status-testing':''}" ${t.execution_grade==='C'?'style="color:var(--loss);border-color:var(--loss);"':''}>${t.execution_grade}</span>`
         : '—';
-      return `<tr class="jr-row" onclick="openReviewV2('${t.id}')">
-        <td class="num">${autoIcon}${(t.date||'').slice(5)} ${new Date(t.ts||0).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}</td>
+      const openId = t._underlying_id || t.id;
+      const aggBadge = t._aggregated_from ? ` <span style="color:var(--accent);font-size:10px;font-weight:700;" title="מאוחד מ-${t._aggregated_from} fills">×${t._aggregated_from}</span>` : '';
+      const entryDisplay = t._aggregated_from ? (t.entry_price||0).toFixed(2) : (t.entry_price||'—');
+      // aggregated rows: not inline-editable (would need to split back to individual fills)
+      const rrCell = t._aggregated_from
+        ? `<td class="num" title="שורה מאוחדת — ערוך בחלון הסקירה">${(t.rr||0).toFixed(1)}</td>`
+        : `<td class="num jr-edit" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'rr', this);" title="דאבל-קליק לעריכה">${(t.rr||0).toFixed(1)}</td>`;
+      const pnlClassStr = (t.pnl_usd||0)>0?'pnl-positive':(t.pnl_usd||0)<0?'pnl-negative':'';
+      const pnlCell = t._aggregated_from
+        ? `<td class="num ${pnlClassStr}" title="שורה מאוחדת — ערוך בחלון הסקירה">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>`
+        : `<td class="num jr-edit ${pnlClassStr}" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'pnl_usd', this);" title="דאבל-קליק לעריכה">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>`;
+      return `<tr class="jr-row" onclick="openReviewV2('${openId}')">
+        <td class="num">${autoIcon}${(t.date||'').slice(5)} ${new Date(t.ts||0).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})}${aggBadge}</td>
         <td class="num">${t.symbol||'—'}</td>
         <td class="${t.direction==='LONG'?'pnl-positive':'pnl-negative'}">${t.direction||'—'}</td>
-        <td class="num">${t.entry_price||'—'}</td>
+        <td class="num">${entryDisplay}</td>
         <td style="font-size:11px;">${(t.playbook_name||'—').slice(0,18)}</td>
-        <td class="num jr-edit" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'rr', this);" title="דאבל-קליק לעריכה">${(t.rr||0).toFixed(1)}</td>
-        <td class="num jr-edit ${(t.pnl_usd||0)>0?'pnl-positive':(t.pnl_usd||0)<0?'pnl-negative':''}" ondblclick="event.stopPropagation(); editJournalCell('${t.id}', 'pnl_usd', this);" title="דאבל-קליק לעריכה">${isOpen?'—':fmt$(t.pnl_usd||0)}</td>
+        ${rrCell}
+        ${pnlCell}
         <td>${outcomeCell}</td>
         <td>${gradeCell}</td>
         <td>${shotCell}</td>
@@ -4112,15 +4191,27 @@ function deleteTradeV2(id) {
   renderJournalTab();
 }
 
-// Journal filter buttons
-document.querySelectorAll('#journalFilters .btn').forEach(b => {
+// Journal filter buttons (range: today/week/month/all)
+document.querySelectorAll('#journalFilters .btn[data-range]').forEach(b => {
   b.addEventListener('click', () => {
-    document.querySelectorAll('#journalFilters .btn').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('#journalFilters .btn[data-range]').forEach(x => x.classList.remove('active'));
     b.classList.add('active');
     _journalRange = b.dataset.range;
     renderJournalTab();
   });
 });
+
+// Toggle: hide/show mirror target-account trades
+(function wireShowTargetBtn() {
+  const btn = document.getElementById('btnShowTarget');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    _journalShowTarget = !_journalShowTarget;
+    btn.classList.toggle('active', _journalShowTarget);
+    btn.textContent = _journalShowTarget ? '🙈 הסתר יעד' : '🪞 הראה יעד';
+    renderJournalTab();
+  });
+})();
 
 // Analytics filter buttons
 let _analyticsRange = 'all';
